@@ -121,11 +121,13 @@ def _find_semgrep_cmd(explicit_bin: str | None = None) -> tuple[str, bool]:
     venv_bin = Path.home() / ".local" / "share" / "capstone-scanners-venv" / "bin" / "semgrep"
     if venv_bin.is_file():
         return str(venv_bin), False
-    wsl_venv = "/home/akif/.local/share/capstone-scanners-venv/bin/semgrep"
     if os.name == "nt" and shutil.which("bash"):
-        return wsl_venv, True
-    if Path(wsl_venv).is_file():
-        return wsl_venv, False
+        try:
+            wsl_home = subprocess.run(["bash", "-c", "echo $HOME"], capture_output=True, text=True, check=True).stdout.strip()
+            wsl_venv = f"{wsl_home}/.local/share/capstone-scanners-venv/bin/semgrep"
+            return wsl_venv, True
+        except Exception:
+            pass
     raise RuntimeError("semgrep CLI tapılmadı. Quraşdırın: bash ci/install-scanners.sh semgrep")
 
 

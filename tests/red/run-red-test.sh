@@ -5,13 +5,13 @@ set -Eeuo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}"
 
-export PATH="${HOME}/.local/bin:/home/akif/.local/bin:${PATH}"
+export PATH="${HOME}/.local/bin:${PATH}"
 
 GATE="${1:-sast}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 
-SEMGREP_BIN="$(command -v semgrep || echo /home/akif/.local/bin/semgrep)"
+SEMGREP_BIN="$(command -v semgrep || echo "${HOME}/.local/bin/semgrep")"
 
 case "${GATE}" in
   sast)

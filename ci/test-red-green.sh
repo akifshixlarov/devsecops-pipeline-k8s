@@ -16,18 +16,18 @@ if [ -z "${DD_API_KEY:-}" ]; then
   exit 2
 fi
 
-SEMGREP_BIN="${SEMGREP_BIN:-$(command -v semgrep || echo /home/akif/.local/bin/semgrep)}"
+SEMGREP_BIN="${SEMGREP_BIN:-$(command -v semgrep || echo "${HOME}/.local/bin/semgrep")}"
 
 if [ "${MODE}" = "red" ]; then
   echo "============================================================"
   echo "PHASE 6 RED TEST: INTENTIONAL VULNERABILITY INJECTION"
   echo "============================================================"
   echo "[1/4] Injecting intentional vulnerability fixture..."
-  cp tests/red/sast-vulnerable.js.txt app/src/vulnerable.js
+  cp tests/red/sast-vulnerable.js.txt application/vulnerable.js
 
   echo "[2/4] Running Semgrep SAST scan..."
   set +e
-  "${SEMGREP_BIN}" scan --config=security/semgrep/rules --json --output=reports/semgrep.json app/
+  "${SEMGREP_BIN}" scan --config=security/semgrep/rules --json --output=reports/semgrep.json application/
   SCAN_RC=$?
   set -e
   echo "Semgrep raw exit code: ${SCAN_RC}"
@@ -56,11 +56,11 @@ elif [ "${MODE}" = "green" ]; then
   echo "PHASE 6 GREEN TEST: REMEDIATION & AUTO-MITIGATION"
   echo "============================================================"
   echo "[1/4] Removing vulnerable fixture (remediation)..."
-  rm -f app/src/vulnerable.js
+  rm -f application/vulnerable.js
 
   echo "[2/4] Running Semgrep SAST scan on remediated code..."
   set +e
-  "${SEMGREP_BIN}" scan --config=security/semgrep/rules --json --output=reports/semgrep.json app/
+  "${SEMGREP_BIN}" scan --config=security/semgrep/rules --json --output=reports/semgrep.json application/
   SCAN_RC=$?
   set -e
   echo "Semgrep raw exit code: ${SCAN_RC}"

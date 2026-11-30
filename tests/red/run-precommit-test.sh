@@ -22,7 +22,7 @@ cd "${REPO_ROOT}"
 
 GRN=$'\033[32m'; RED=$'\033[31m'; BLD=$'\033[1m'; RST=$'\033[0m'
 
-TEST_FILE="app/src/__precommit_red_test__.js"
+TEST_FILE="application/__precommit_red_test__.js"
 PASS=0
 FAIL=0
 

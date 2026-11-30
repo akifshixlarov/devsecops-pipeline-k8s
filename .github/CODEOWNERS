@@ -1,25 +1,24 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # .github/CODEOWNERS — Security-Critical Path Protection (Anti-Bypass)
 #
-# Bu fayl təhlükəsizlik qapılarının, siyasət hədlərinin, pipeline skriptlərinin
-# və Kubernetes admission/hardening konfiqurasiyalarının icazəsiz dəyişdirilməsini
-# (bypass) əngəlləyir.
+# This file prevents unauthorized bypass of security gates, policy floors,
+# pipeline scripts, and Kubernetes admission/hardening manifests.
 #
-# Şirkət inteqrasiyası zamanı `@akifshixlarov` dəyərini öz GitHub Security/DevSecOps
-# komandanızla əvəz edin (məs. `@my-org/secops-reviewers`).
+# During company adoption, ensure `@<YOUR_ORG>/security-team` is replaced with
+# your organization's AppSec / Security Lead review team.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# CI/CD workflows və GitHub konfiqurasiyası
-/.github/               @akifshixlarov
+# CI/CD workflows and GitHub configuration
+/.github/               @<YOUR_ORG>/security-team
 
-# Security gate skriptləri, policy floor, exception validator və DAST/K8s icraçıları
-/ci/                    @akifshixlarov
+# Security gate scripts, policy floor, exception validator, and DAST/K8s runners
+/ci/                    @<YOUR_ORG>/security-team
 
-# Skaner qaydaları, Cosign trust policy, Gitleaks allowlist və branch protection sənədləri
-/security/              @akifshixlarov
+# Scanner rule definitions, Cosign trust policy, Gitleaks allowlist, and branch rules
+/security/              @<YOUR_ORG>/security-team
 
-# Kubernetes hardening manifestləri, RBAC, NetworkPolicy və Kyverno admission qaydaları
-/k8s/                   @akifshixlarov
+# Kubernetes hardening manifests, RBAC, NetworkPolicy, and Kyverno admission policies
+/k8s/                   @<YOUR_ORG>/security-team
 
-# Mərkəzi məhsul konfiqurasiyası (Stage 2 hazırlığı)
-/pipeline.config.yaml   @akifshixlarov
+# Central pipeline configuration
+/pipeline.config.yaml   @<YOUR_ORG>/security-team

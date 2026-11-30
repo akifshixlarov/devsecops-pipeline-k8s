@@ -117,13 +117,13 @@ open_pr() {
 red_sast() {
   local b; b="$(new_branch sast)"
   echo "${BLD}Gate 1 — SAST (Semgrep)${RST}"
-  cat > app/src/config.js <<'EOF'
+  cat > application/config.js <<'EOF'
 'use strict';
 // LAB-ONLY — Gate 1 (SAST) evidence ucun qesden zeif kod.
 // Bu fayl heç vaxt main-e merge edilmemelidir.
 
 // capstone-hardcoded-secret-assignment qaydasini tetikleyir
-const JWT_SECRET = "DUMMY-NOT-A-REAL-SECRET-evidence-0001";
+const JWT_SECRET = "DUMMY-NOT-A-REAL-SECRET-evidence-0001"; // gitleaks:allow
 
 // capstone-eval-like-construct qaydasini tetikleyir
 function calc(expr) {
@@ -144,7 +144,7 @@ red_sca() {
   # Zeif versiya: lodash 4.17.15 (CVE-2020-8203, CVE-2021-23337 — HIGH/CRITICAL)
   python3 - <<'PY'
 import json, pathlib
-p = pathlib.Path("app/package.json")
+p = pathlib.Path("application/package.json")
 d = json.loads(p.read_text(encoding="utf-8"))
 d["dependencies"]["lodash"] = "4.17.15"
 p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
@@ -164,7 +164,7 @@ red_secret() {
   # bu skriptin ozunde saxlanmasin.
   local lab_value
   lab_value="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)"
-  cat > app/src/db-config.js <<EOF
+  cat > application/db-config.js <<EOF
 'use strict';
 // LAB-ONLY — Gate 3 (Secret Detection) evidence.
 // Bu deyer generasiya olunmuş saxta dəyərdir, real credential DEYIL.
@@ -220,8 +220,8 @@ EOF
 red_dockerfile() {
   local b; b="$(new_branch dockerfile)"
   echo "${BLD}Gate 6A — Dockerfile (Hadolint)${RST}"
-  cp app/Dockerfile /tmp/Dockerfile.backup
-  cp tests/red/Dockerfile.red.txt app/Dockerfile
+  cp application/Dockerfile /tmp/Dockerfile.backup
+  cp tests/red/Dockerfile.red.txt application/Dockerfile
   commit_push "${b}" "test(evidence): Dockerfile gate RED — USER root + :latest"
   open_pr "${b}" "[RED EVIDENCE] Gate 6A — Dockerfile" \
     "USER root, FROM node:latest, ADD https://. Gate 6A bloklamalidir. **Merge EDILMEMELIDIR.**"

@@ -78,11 +78,13 @@ def _find_trivy_cmd(explicit_bin: str | None = None) -> tuple[str, bool]:
     local_bin = Path.home() / ".local" / "bin" / "trivy"
     if local_bin.is_file():
         return str(local_bin), False
-    wsl_bin = "/home/akif/.local/bin/trivy"
     if os.name == "nt" and shutil.which("bash"):
-        return wsl_bin, True
-    if Path(wsl_bin).is_file():
-        return wsl_bin, False
+        try:
+            wsl_home = subprocess.run(["bash", "-c", "echo $HOME"], capture_output=True, text=True, check=True).stdout.strip()
+            wsl_bin = f"{wsl_home}/.local/bin/trivy"
+            return wsl_bin, True
+        except Exception:
+            pass
     raise RuntimeError("trivy CLI tapılmadı. Quraşdırın: bash ci/install-scanners.sh trivy")
 
 

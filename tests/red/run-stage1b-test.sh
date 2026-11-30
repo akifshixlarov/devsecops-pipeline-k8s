@@ -133,9 +133,9 @@ rc=$?; set -e
 echo ""
 echo "${BLD}[3] Container USER Inspection (ci/inspect-image-user.py)${RST}"
 
-python3 ci/inspect-image-user.py --dockerfile app/Dockerfile --json >/dev/null 2>&1 \
-  && record PASS "app/Dockerfile numeric USER 65532:65532 passes (exit 0)" \
-  || record FAIL "app/Dockerfile USER check"
+python3 ci/inspect-image-user.py --dockerfile application/Dockerfile --json >/dev/null 2>&1 \
+  && record PASS "application/Dockerfile numeric USER 65532:65532 passes (exit 0)" \
+  || record FAIL "application/Dockerfile USER check"
 
 cat > "${TMP}/Dockerfile.10001" <<'EOF'
 FROM alpine:3.20

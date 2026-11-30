@@ -8,4 +8,5 @@ reports/
 resolved-config.json
 __pycache__/
 *.py[cod]
+*.bak
 .DS_Store

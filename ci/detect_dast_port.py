@@ -156,7 +156,8 @@ def resolve_port(explicit_port: str | None, dockerfile_path: Path) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="DAST tətbiq portunu təyin edir (fail-closed).")
-    ap.add_argument("--dockerfile", type=Path, default=Path("app/Dockerfile"))
+    default_df = Path("application/Dockerfile") if Path("application/Dockerfile").is_file() else Path("app/Dockerfile")
+    ap.add_argument("--dockerfile", type=Path, default=default_df)
     ap.add_argument("--port", default=None, help="Açıq port təyinatı")
     args = ap.parse_args()
 

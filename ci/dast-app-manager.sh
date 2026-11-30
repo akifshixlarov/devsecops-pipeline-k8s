@@ -16,7 +16,7 @@ set -Eeuo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONTAINER_NAME="${DAST_CONTAINER_NAME:-capstone-dast-target}"
 IMAGE_NAME="${DAST_IMAGE_NAME:-capstone-local:test}"
-DOCKERFILE_PATH="${DAST_DOCKERFILE:-${REPO_ROOT}/app/Dockerfile}"
+DOCKERFILE_PATH="${DAST_DOCKERFILE:-${REPO_ROOT}/application/Dockerfile}"
 HOST="${DAST_HOST:-127.0.0.1}"
 NETWORK_NAME="${DAST_NETWORK:-capstone-dast-net}"
 EXPLICIT_HEALTH_PATH="${DAST_HEALTH_PATH:-${HEALTH_ENDPOINT:-}}"

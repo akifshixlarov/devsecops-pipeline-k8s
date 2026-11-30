@@ -23,7 +23,7 @@ echo ""
 
 # ── Gate 6A GREEN ───────────────────────────────────────────────────────────
 echo "${BLD}[1] Gate 6A GREEN — hardened Dockerfile${RST}"
-hadolint --config security/hadolint/hadolint.yaml --format json app/Dockerfile > "${TMP}/g.json" 2>/dev/null || true
+hadolint --config security/hadolint/hadolint.yaml --format json application/Dockerfile > "${TMP}/g.json" 2>/dev/null || true
 set +e
 python3 ci/severity_gate.py --report "${TMP}/g.json" --format hadolint --scanner hadolint >/dev/null 2>&1
 rc=$?; set -e
@@ -53,7 +53,7 @@ echo "${BLD}[3] Gate 6C RED — layer secret (fixture)${RST}"
 cat > "${TMP}/sec.json" <<'JSON'
 {"Results":[{"Target":"app/.npmrc","Class":"secret","Secrets":[
  {"RuleID":"npm-token","Category":"NPM","Severity":"CRITICAL","Title":"npm token",
-  "StartLine":1,"Match":"_authToken=npm_LABDUMMYVALUE1234567890"}]}]}
+  "StartLine":1,"Match":"_authToken=npm_LABDUMMYVALUE1234567890"}]}]} # gitleaks:allow
 JSON
 python3 ci/redact_trivy_secrets.py --input "${TMP}/sec.json" --output "${TMP}/sec-red.json" >/dev/null
 if grep -q "LABDUMMYVALUE" "${TMP}/sec-red.json"; then

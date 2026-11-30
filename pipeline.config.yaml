@@ -29,8 +29,8 @@ security:
 
 services:
   - name: app
-    path: app
-    dockerfile: app/Dockerfile
+    path: application
+    dockerfile: application/Dockerfile
     health_path: /health
     image_repo: devsecops/app
     hardening:

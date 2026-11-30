@@ -8,12 +8,14 @@ check() {
 }
 
 echo ""
-echo "── Phase 1 — Threat Model + App + Dockerfile ──"
+echo "── Phase 1 / Stage 7 — Clean Application Template + Consolidated Node.js Reference ──"
 for f in docs/threat-model.md \
-         app/Dockerfile app/.dockerignore app/.env.example app/.eslintrc.json \
-         app/package.json app/package-lock.json app/healthcheck.js \
-         app/src/server.js app/src/app.js app/src/logger.js app/src/routes/tasks.js \
-         app/test/security.test.js; do check "$f"; done
+         application/README.md application/Dockerfile application/.dockerignore \
+         application/package.json application/package-lock.json application/server.js \
+         examples/nodejs/Dockerfile examples/nodejs/.dockerignore examples/nodejs/.env.example examples/nodejs/.eslintrc.json \
+         examples/nodejs/package.json examples/nodejs/package-lock.json examples/nodejs/healthcheck.js \
+         examples/nodejs/server.js examples/nodejs/src/app.js examples/nodejs/src/logger.js examples/nodejs/src/routes/tasks.js \
+         examples/nodejs/test/security.test.js; do check "$f"; done
 
 echo ""
 echo "── Phase 2 — GitHub Actions Security Gates ──"
@@ -74,7 +76,7 @@ done
 
 echo ""
 echo "── Ignore edilmelidir (commit OLUNMAMALIDIR) ──"
-for d in app/node_modules reports coverage; do
+for d in application/node_modules reports coverage; do
   if [ -e "$d" ] && git check-ignore -q "$d" 2>/dev/null; then
     printf '  \033[32m✅\033[0m %s duzgun ignore olunub\n' "$d"
   elif [ -e "$d" ]; then

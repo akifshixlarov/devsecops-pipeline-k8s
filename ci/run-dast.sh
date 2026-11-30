@@ -21,7 +21,7 @@ ZAP_IMAGE="${ZAP_IMAGE:-zaproxy/zap-stable:2.16.0}"
 SCAN_MODE="${1:-baseline}"
 DAST_NETWORK="${DAST_NETWORK:-capstone-dast-net}"
 DAST_CONTAINER_NAME="${DAST_CONTAINER_NAME:-capstone-dast-target}"
-DOCKERFILE_PATH="${DAST_DOCKERFILE:-${REPO_ROOT}/app/Dockerfile}"
+DOCKERFILE_PATH="${DAST_DOCKERFILE:-${REPO_ROOT}/application/Dockerfile}"
 CONFIG_FILE="${REPO_ROOT}/security/zap/zap-baseline.conf"
 
 log() { printf '[run-dast] %s\n' "$*" >&2; }

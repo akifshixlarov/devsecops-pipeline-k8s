@@ -1,0 +1,13 @@
+{
+  "name": "starter-application",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production starter microservice for DevSecOps pipeline",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

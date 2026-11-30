@@ -32,6 +32,6 @@ GitHub Repository Settings $\rightarrow$ **Rules** $\rightarrow$ **Rulesets** (v
 
 ## 3. Şirkət İnteqrasiyası Üçün Addımlar
 
-1. `.github/CODEOWNERS` faylında `@akifshixlarov` sahibliyini öz GitHub Security komandanızla (məsələn, `@your-org/appsec-team`) əvəz edin.
+1. `.github/CODEOWNERS` faylında `@<YOUR_ORG>/security-team` sahibliyini öz təşkilatınızın GitHub Security / AppSec komandası ilə dəqiqləşdirin.
 2. GitHub Repository Settings-də `main` branch-ı üçün yuxarıdakı **Ruleset** parametrlərini aktivləşdirin.
 3. `Security Gate (required)` status check-ini məcburi siyahıya əlavə edin.
