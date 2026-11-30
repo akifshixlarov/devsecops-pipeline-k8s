@@ -1,8 +1,8 @@
 rules:
   - id: go-exec-command
     languages: [go]
-    severity: WARNING
+    severity: ERROR
     message: Audit os/exec.Command arguments for command injection.
     metadata:
-      impact: MEDIUM
-    pattern: exec.Command($CMD, ...)
+      impact: HIGH
+    pattern: exec.Command(...)

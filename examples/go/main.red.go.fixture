@@ -1,0 +1,11 @@
+package main
+
+import (
+	"os/exec"
+)
+
+func executeCommandInsecure(userInput string) ([]byte, error) {
+	// Triggers go-exec-command rule
+	cmd := exec.Command("sh", "-c", userInput)
+	return cmd.Output()
+}

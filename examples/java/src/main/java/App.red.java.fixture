@@ -1,0 +1,8 @@
+package com.example;
+
+public class AppRed {
+    public void runInsecure(String cmd) throws Exception {
+        // Triggers java-runtime-exec rule
+        Runtime.getRuntime().exec(cmd);
+    }
+}

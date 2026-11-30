@@ -1,0 +1,12 @@
+const express = require('express');
+const app = express();
+
+// Vulnerable pattern triggering capstone-eval-like-construct
+function executeDynamic(userInput) {
+  return eval(userInput);
+}
+
+app.get('/unsafe', (req, res) => {
+  const output = executeDynamic(req.query.code);
+  res.send(output);
+});

@@ -1,0 +1,8 @@
+import subprocess
+
+
+def vulnerable_execution(user_input: str):
+    # Triggers python-subprocess-shell-true (CWE-78)
+    subprocess.run(f"echo {user_input}", shell=True, check=False)
+    # Triggers python-no-eval (CWE-95)
+    eval(user_input)

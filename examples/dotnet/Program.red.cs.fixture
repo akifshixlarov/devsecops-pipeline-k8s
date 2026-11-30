@@ -1,0 +1,12 @@
+using System.Diagnostics;
+
+namespace SampleDotnet;
+
+public class Vulnerable
+{
+    public static void Execute(string input)
+    {
+        // Triggers csharp-process-start rule
+        Process.Start(input);
+    }
+}

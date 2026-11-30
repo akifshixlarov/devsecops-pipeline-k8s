@@ -1,8 +1,8 @@
 rules:
   - id: csharp-process-start
     languages: [csharp]
-    severity: WARNING
+    severity: ERROR
     message: Audit Process.Start() arguments for command injection.
     metadata:
-      impact: MEDIUM
+      impact: HIGH
     pattern: Process.Start(...)
