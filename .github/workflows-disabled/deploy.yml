@@ -126,6 +126,39 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install gate dependencies
+        run: pip install --quiet -r ci/requirements.txt
+
+      - name: Resolve configuration & validate hardening (Stage 4)
+        env:
+          ACR_NAME: ${{ secrets.ACR_NAME }}
+          DIGEST: ${{ needs.precheck.outputs.image_digest }}
+        run: |
+          python3 ci/resolve-config.py \
+            --config pipeline.config.yaml \
+            --schema pipeline.config.schema.json \
+            --output resolved-config.json
+          python3 ci/validate-hardening.py \
+            --resolved-config resolved-config.json
+          python3 ci/render-manifests.py \
+            --resolved-config resolved-config.json \
+            --image-digest "${ACR_NAME}.azurecr.io/${IMAGE_REPO}@${DIGEST}" \
+            --output-dir reports/rendered-k8s \
+            --validate-tools
+
+      - name: Upload rendered Kubernetes manifests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-k8s-manifests
+          path: reports/rendered-k8s/
+          retention-days: 30
+
       - name: Install Cosign (pinned + checksum verified)
         run: bash ci/install-scanners.sh cosign
 
