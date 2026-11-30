@@ -1,0 +1,42 @@
+# 02-capstone-protect-sensitive-files.yaml
+# Tetragon TracingPolicyNamespaced (v1.7.1): Protect Sensitive Files & SA Tokens
+# Scope: Strictly namespace 'capstone' and monitored capstone pods.
+# Note: Uses fd_install (canonical struct file*) + Sigkill because Override (-EPERM)
+#       requires CONFIG_BPF_KPROBE_OVERRIDE, which is unavailable on stock WSL2 kernels.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: capstone-protect-sensitive-files
+  namespace: capstone
+  labels:
+    app.kubernetes.io/part-of: devsecops-pipeline-k8s
+    security.capstone.io/tier: runtime-enforcement
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - capstone-app
+          - capstone-runtime-red-test
+  kprobes:
+    - call: "fd_install"
+      syscall: false
+      args:
+        - index: 0
+          type: "int"
+        - index: 1
+          type: "file"
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: "Prefix"
+              values:
+                - "/etc/shadow"
+                - "/etc/sudoers"
+                - "/root/.ssh"
+                - "/run/secrets/kubernetes.io/serviceaccount"
+                - "/var/run/secrets/kubernetes.io/serviceaccount"
+          matchActions:
+            - action: Post
+            - action: Sigkill

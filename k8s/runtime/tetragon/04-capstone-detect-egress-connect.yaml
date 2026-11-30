@@ -1,0 +1,43 @@
+# 04-capstone-detect-egress-connect.yaml
+# Tetragon TracingPolicyNamespaced (v1.7.1): Runtime Outbound TCP Detection
+# Scope: Strictly namespace 'capstone' and monitored capstone pods.
+#
+# DETECTION vs ENFORCEMENT SEPARATION:
+#   - Action is strictly 'Post' (telemetry/detection only), NOT 'Sigkill'.
+#   - L3/L4 network isolation is enforced by Kubernetes NetworkPolicy
+#     (k8s/bootstrap/networkpolicy.yaml), not by this TracingPolicy.
+#   - NotDAddr filters private RFC1918 + loopback CIDRs so external TCP
+#     connection attempts (e.g., reverse shells) are logged with pod context.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: capstone-detect-egress-connect
+  namespace: capstone
+  labels:
+    app.kubernetes.io/part-of: devsecops-pipeline-k8s
+    security.capstone.io/tier: runtime-detection
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - capstone-app
+          - capstone-runtime-red-test
+  kprobes:
+    - call: "tcp_connect"
+      syscall: false
+      args:
+        - index: 0
+          type: "sock"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "NotDAddr"
+              values:
+                - "10.0.0.0/8"
+                - "172.16.0.0/12"
+                - "192.168.0.0/16"
+                - "127.0.0.0/8"
+          matchActions:
+            - action: Post

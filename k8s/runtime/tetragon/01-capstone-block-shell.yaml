@@ -1,0 +1,43 @@
+# 01-capstone-block-shell.yaml
+# Tetragon TracingPolicyNamespaced (v1.7.1): Block Interactive Shell Execution
+# Scope: Strictly namespace 'capstone' and monitored capstone pods.
+# Note: Process termination (Sigkill) on shell binaries is a runtime defense layer;
+#       it does NOT by itself constitute complete container escape prevention.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: capstone-block-shell
+  namespace: capstone
+  labels:
+    app.kubernetes.io/part-of: devsecops-pipeline-k8s
+    security.capstone.io/tier: runtime-enforcement
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - capstone-app
+          - capstone-runtime-red-test
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                - "/bin/sh"
+                - "/bin/bash"
+                - "/bin/ash"
+                - "/bin/dash"
+                - "/usr/bin/sh"
+                - "/usr/bin/bash"
+                - "/usr/bin/ash"
+                - "/usr/bin/dash"
+          matchActions:
+            - action: Post
+            - action: Sigkill

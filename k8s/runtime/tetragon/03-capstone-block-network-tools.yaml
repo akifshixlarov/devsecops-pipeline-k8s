@@ -1,0 +1,52 @@
+# 03-capstone-block-network-tools.yaml
+# Tetragon TracingPolicyNamespaced (v1.7.1): Block Network Recon / Downloader Binaries
+# Scope: Strictly namespace 'capstone' and monitored capstone pods.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: capstone-block-network-tools
+  namespace: capstone
+  labels:
+    app.kubernetes.io/part-of: devsecops-pipeline-k8s
+    security.capstone.io/tier: runtime-enforcement
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - capstone-app
+          - capstone-runtime-red-test
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Postfix"
+              values:
+                - "/nc"
+                - "/netcat"
+                - "/ncat"
+                - "/socat"
+          matchActions:
+            - action: Post
+            - action: Sigkill
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                - "/usr/bin/nc"
+                - "/bin/nc"
+                - "/usr/bin/netcat"
+                - "/bin/netcat"
+                - "/usr/bin/ncat"
+                - "/bin/ncat"
+                - "/usr/bin/socat"
+                - "/bin/socat"
+          matchActions:
+            - action: Post
+            - action: Sigkill
