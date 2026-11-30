@@ -7,6 +7,7 @@ The platform architecture is **language-agnostic**:
 2. Static Application Security Testing (SAST) is orchestrated by `ci/run-sast.py` through Semgrep, selecting targeted language rulesets and packs defined in `security/semgrep/language-packs.yaml` (never using `--config auto`, always keeping `--metrics=off`).
 3. Software Composition Analysis (SCA) & SBOM generation are handled by `ci/run-sca.py` through Trivy, strictly verifying lockfiles against policy floor rules.
 4. Deployment manifest rendering is handled by `ci/render-manifests.py`, dynamically injecting container ports, non-root UIDs, and health probes from `resolved-config.json`.
+5. Automated dependency updates are synchronized by `ci/sync-dependabot.py` during `make init`, dynamically configuring `.github/dependabot.yml` to track the matching package ecosystem (`npm`, `pip`, `gomod`, `maven`, `gradle`, `nuget`, `cargo`) and `docker` for `/application` with noise-reducing PR groups, pruning unused ecosystems so Dependabot never fails on missing manifest files.
 
 ---
 

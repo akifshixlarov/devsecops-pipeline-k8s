@@ -1,49 +1,78 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Dependabot — pinləmənin "digər tərəfi".
+# .github/dependabot.yml — Multi-Language Automated Dependency Security
 #
-# Commit SHA ilə pinləmək təhlükəsizdir, LAKİN pin köhnəldikcə təhlükəsizlik
-# yamalarını da bloklayır. Dependabot bu ziddiyyəti həll edir:
-#   - pin immutable qalır (attacker tag-ı dəyişə bilməz);
-#   - yeniləmə isə review tələb edən PR kimi gəlir (insan təsdiqi ilə).
+# Automatically managed and synchronized via:
+#   make init  (or: python3 ci/sync-dependabot.py)
 #
-# Hər Dependabot PR-ı bütün security gate-lərdən keçməlidir — yəni
-# dependency yeniləməsi də eyni bar-a tabedir.
+# Ecosystem Configuration:
+#   - github-actions in /       : Tracks GitHub Action SHA-pinned workflows
+#   - pip in /ci                : Tracks CI/CD security gate script dependencies
+#   - active language in /app*  : Configured dynamically per pipeline.config.yaml
+#   - docker in /app*           : Tracks container base image tags if Dockerfile present
+#   - groups                    : PR noise reduction by grouping related updates
 # ─────────────────────────────────────────────────────────────────────────────
 version: 2
-
 updates:
-  # GitHub Actions — SHA pin-lərini yeniləyir (şərhdəki tag-ı izləyərək).
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    labels: [dependencies, security, ci]
-    commit-message:
-      prefix: 'ci(deps)'
-
-  # Node.js tətbiq asılılıqları (Phase 1 app/).
-  - package-ecosystem: npm
-    directory: /app
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 10
-    labels: [dependencies, security]
-    commit-message:
-      prefix: 'fix(deps)'
-    groups:
-      # Dev asılılıqları bir PR-da qruplaşdırılır — noise azalır,
-      # production asılılıqları isə ayrıca gəlir (daha diqqətli review üçün).
-      dev-dependencies:
-        dependency-type: development
-
-  # Gate skriptlərinin Python asılılıqları.
-  - package-ecosystem: pip
-    directory: /ci
-    schedule:
-      interval: monthly
-    labels: [dependencies, security, ci]
-    commit-message:
-      prefix: 'ci(deps)'
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+  open-pull-requests-limit: 5
+  labels:
+  - dependencies
+  - security
+  - ci
+  commit-message:
+    prefix: ci(deps)
+  groups:
+    actions:
+      patterns:
+      - '*'
+- package-ecosystem: pip
+  directory: /ci
+  schedule:
+    interval: monthly
+  open-pull-requests-limit: 5
+  labels:
+  - dependencies
+  - security
+  - ci
+  commit-message:
+    prefix: ci(deps)
+  groups:
+    ci-dependencies:
+      patterns:
+      - '*'
+- package-ecosystem: npm
+  directory: /application
+  schedule:
+    interval: weekly
+    day: monday
+  open-pull-requests-limit: 10
+  labels:
+  - dependencies
+  - security
+  commit-message:
+    prefix: fix(deps)
+  groups:
+    dev-dependencies:
+      dependency-type: development
+    production-dependencies:
+      dependency-type: production
+- package-ecosystem: docker
+  directory: /application
+  schedule:
+    interval: weekly
+    day: monday
+  open-pull-requests-limit: 5
+  labels:
+  - dependencies
+  - security
+  - docker
+  commit-message:
+    prefix: fix(deps)
+  groups:
+    docker-images:
+      patterns:
+      - '*'

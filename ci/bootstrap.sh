@@ -21,7 +21,7 @@ echo "${BLD}══════════════════════�
 echo ""
 
 # 1. Central Configuration Setup
-echo "${BLD}[1/4] Central Configuration Engine...${RST}"
+echo "${BLD}[1/5] Central Configuration Engine...${RST}"
 if [ ! -f "pipeline.config.yaml" ]; then
   if [ -f "pipeline.config.example.yaml" ]; then
     cp pipeline.config.example.yaml pipeline.config.yaml
@@ -36,7 +36,7 @@ fi
 
 # 2. Cosign OIDC Trust Policy Initialization
 echo ""
-echo "${BLD}[2/4] Cosign OIDC Trust Policy...${RST}"
+echo "${BLD}[2/5] Cosign OIDC Trust Policy...${RST}"
 if [ -f "ci/init-trust-policy.sh" ]; then
   set +e
   bash ci/init-trust-policy.sh --write
@@ -51,7 +51,7 @@ fi
 
 # 3. Pre-commit Security Hooks Setup
 echo ""
-echo "${BLD}[3/4] Installing Pre-commit Security Hooks...${RST}"
+echo "${BLD}[3/5] Installing Pre-commit Security Hooks...${RST}"
 if [ -f "ci/setup-hooks.sh" ]; then
   bash ci/setup-hooks.sh
 else
@@ -60,9 +60,17 @@ else
   echo "  ${GRN}✓ core.hooksPath set to .githooks${RST}"
 fi
 
-# 4. Verification Check
+# 4. Multi-Language Dependabot Synchronization
 echo ""
-echo "${BLD}[4/4] Running Initial Preflight Verification...${RST}"
+echo "${BLD}[4/5] Multi-Language Dependabot Synchronization...${RST}"
+if [ -f "ci/sync-dependabot.py" ]; then
+  python3 ci/sync-dependabot.py --config pipeline.config.yaml --dependabot .github/dependabot.yml
+  echo "  ${GRN}✓ Synchronized .github/dependabot.yml for configured services${RST}"
+fi
+
+# 5. Verification Check
+echo ""
+echo "${BLD}[5/5] Running Initial Preflight Verification...${RST}"
 if [ -f "ci/preflight.sh" ]; then
   bash ci/preflight.sh --mode local || true
 fi

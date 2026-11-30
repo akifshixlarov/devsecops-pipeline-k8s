@@ -114,3 +114,16 @@ To ensure transparent operational expectations, the following boundaries represe
 4. **Dynamic Application Security Testing (DAST) Scope:**
    - The OWASP ZAP DAST harness performs automated passive and baseline spidering against loopback (`127.0.0.1`) or reachable staging instances.
    - Applications requiring complex multi-factor authentication (MFA), CAPTCHA, or single-page JavaScript state machines without OpenAPI/Swagger specifications may experience limited crawl coverage unless authenticated ZAP contexts or integration test harnesses are provided.
+
+---
+
+## 3. Developer Onboarding & Multi-Language Bootstrap (`make init`)
+
+When onboarding a new service or adopting repository:
+1. Configure `pipeline.config.yaml` with your service directory, cloud parameters, and optional explicit `language` / `ecosystem` (e.g., `node`, `python`, `go`, `java`, `rust`).
+2. Run `make init`:
+   - Copies `pipeline.config.example.yaml` if not present.
+   - Synchronizes Cosign OIDC trust policy against the Git remote.
+   - Installs pre-commit security hooks (`.githooks/pre-commit`).
+   - Automatically synchronizes `.github/dependabot.yml` via `ci/sync-dependabot.py` for the chosen `/application` language (`npm`, `pip`, `gomod`, `maven`, `cargo`, etc.) and `docker` with noise-reducing PR grouping, removing irrelevant ecosystems so Dependabot never fails on missing manifest files.
+   - Runs `make doctor` to verify enterprise toolchains and policy configurations.

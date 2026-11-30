@@ -157,6 +157,40 @@
             "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*$",
             "description": "Optional ACR repository path (defaults to '<service.name>')."
           },
+          "language": {
+            "type": "string",
+            "enum": [
+              "node",
+              "nodejs",
+              "javascript",
+              "typescript",
+              "python",
+              "go",
+              "golang",
+              "java",
+              "csharp",
+              "dotnet",
+              "rust",
+              "ruby",
+              "php"
+            ],
+            "description": "Optional explicit application language / ecosystem override for SAST/SCA and Dependabot."
+          },
+          "ecosystem": {
+            "type": "string",
+            "enum": [
+              "npm",
+              "pip",
+              "gomod",
+              "maven",
+              "gradle",
+              "nuget",
+              "cargo",
+              "bundler",
+              "composer"
+            ],
+            "description": "Optional explicit Dependabot package-ecosystem override."
+          },
           "hardening": {
             "type": "object",
             "additionalProperties": false,
@@ -220,6 +254,40 @@
           }
         }
       }
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "node",
+        "nodejs",
+        "javascript",
+        "typescript",
+        "python",
+        "go",
+        "golang",
+        "java",
+        "csharp",
+        "dotnet",
+        "rust",
+        "ruby",
+        "php"
+      ],
+      "description": "Optional default application language for single-service repositories."
+    },
+    "ecosystem": {
+      "type": "string",
+      "enum": [
+        "npm",
+        "pip",
+        "gomod",
+        "maven",
+        "gradle",
+        "nuget",
+        "cargo",
+        "bundler",
+        "composer"
+      ],
+      "description": "Optional default Dependabot ecosystem for single-service repositories."
     }
   }
 }

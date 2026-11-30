@@ -322,6 +322,21 @@ def resolve_configuration(
 
         # 1. Language & lockfile detection
         langs, lock_info, lang_evidence = detect_languages_and_lockfile(svc_dir, repo_root)
+        if svc.get("language"):
+            lang_alias = {
+                "node": "javascript",
+                "nodejs": "javascript",
+                "js": "javascript",
+                "ts": "typescript",
+                "py": "python",
+                "golang": "go",
+                "dotnet": "csharp",
+            }
+            custom_lang = str(svc["language"]).lower()
+            canon = lang_alias.get(custom_lang, custom_lang)
+            if canon not in langs:
+                langs.insert(0, canon)
+            lang_evidence.insert(0, f"config:services[{svc_name}].language={svc['language']}")
 
         # 2. Port resolution (config > Dockerfile EXPOSE > FAIL)
         if svc.get("port") is not None:

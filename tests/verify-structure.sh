@@ -20,7 +20,7 @@ for f in docs/threat-model.md \
 echo ""
 echo "── Phase 2 — GitHub Actions Security Gates ──"
 for f in .github/workflows/devsecops-pipeline.yml .github/dependabot.yml .gitleaksignore \
-         ci/severity_gate.py ci/defectdojo_upload.py ci/redact_gitleaks.py \
+         ci/severity_gate.py ci/defectdojo_upload.py ci/redact_gitleaks.py ci/sync-dependabot.py \
          ci/policy.yaml ci/requirements.txt ci/scanner-versions.env \
          ci/install-scanners.sh ci/pin-actions.sh \
          security/semgrep/rules/javascript/capstone-nodejs.yml security/gitleaks/gitleaks.toml \
@@ -63,7 +63,7 @@ for f in tests/red/make-red-branch.sh docs/evidence-plan.md \
 echo ""
 echo "── Icra icazeleri (+x) ──"
 for f in .githooks/pre-commit ci/install-scanners.sh ci/pin-actions.sh \
-         ci/setup-hooks.sh ci/azure-login.sh ci/acr-promote.sh \
+         ci/setup-hooks.sh ci/azure-login.sh ci/acr-promote.sh ci/sync-dependabot.py \
          tests/red/run-red-test.sh tests/red/run-precommit-test.sh \
          ci/cosign-sign.sh ci/cosign-verify.sh ci/acr-lock.sh ci/init-trust-policy.sh \
          tests/red/run-image-test.sh tests/red/run-supply-chain-test.sh \

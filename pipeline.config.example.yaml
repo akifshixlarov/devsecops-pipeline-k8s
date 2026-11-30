@@ -49,6 +49,9 @@ services:
   - name: api-gateway
     path: services/api-gateway
     dockerfile: services/api-gateway/Dockerfile
+    # Optional: explicit application language/ecosystem (node, python, go, java, rust, etc.)
+    # When omitted, 'make init' / 'ci/sync-dependabot.py' auto-detects from package manifests.
+    # language: node
     # Optional: override Dockerfile EXPOSE if multiple ports or ARG are used
     # port: 8080
     # Optional: HTTP readiness/liveness path. If omitted, K8s uses tcpSocket.
