@@ -1,0 +1,394 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# .github/workflows/devsecops-pipeline.yml — Reusable & Activatable DevSecOps Pipeline
+#
+# Order:
+#   preflight -> resolve-config -> SAST / SCA / Secrets / Dockerfile lint
+#   -> build & hardening dry-run -> push quarantine -> promote -> sign (Cosign)
+#   -> lock -> render manifests -> deploy (digest-only) -> DAST
+#   -> DefectDojo upload (before gate) -> aggregate Security Gate
+# ═════════════════════════════════════════════════════════════════════════════
+name: DevSecOps Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_enabled:
+        description: 'Deploy to AKS after all security gates pass'
+        required: false
+        default: false
+        type: boolean
+  workflow_call:
+    inputs:
+      config_file:
+        description: 'Path to pipeline.config.yaml'
+        required: false
+        default: 'pipeline.config.yaml'
+        type: string
+      deploy_enabled:
+        description: 'Enable cloud push/sign/deploy stages'
+        required: false
+        default: false
+        type: boolean
+    secrets: # gitleaks:allow
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_SUBSCRIPTION_ID:
+        required: false
+      DD_URL:
+        required: false
+      DD_API_KEY:
+        required: false
+      DD_ENGAGEMENT_ID:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.12'
+  CONFIG_FILE: ${{ inputs.config_file || 'pipeline.config.yaml' }}
+  DD_UPLOAD_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+jobs:
+
+  # 1. Preflight & Central Configuration Resolution
+  preflight-and-resolve:
+    name: 'Preflight & Resolve Config'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      provider: ${{ steps.resolve.outputs.provider }}
+      acr_name: ${{ steps.resolve.outputs.acr_name }}
+      aks_cluster: ${{ steps.resolve.outputs.aks_cluster }}
+      aks_rg: ${{ steps.resolve.outputs.aks_rg }}
+      namespace: ${{ steps.resolve.outputs.namespace }}
+      image_repo: ${{ steps.resolve.outputs.image_repo }}
+      dockerfile: ${{ steps.resolve.outputs.dockerfile }}
+      dast_mode: ${{ steps.resolve.outputs.dast_mode }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install --quiet -r ci/requirements.txt
+
+      - name: Run Preflight Diagnostics (Stage 5)
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          # Fail-closed in CI when secrets are required; local-equivalent checks on fork/unconfigured PRs
+          if [ -n "${AZURE_CLIENT_ID:-}" ] && [ -n "${DD_API_KEY:-}" ]; then
+            bash ci/preflight.sh --mode ci --config "${CONFIG_FILE}"
+          else
+            bash ci/preflight.sh --mode local --config "${CONFIG_FILE}"
+          fi
+
+      - name: Resolve Pipeline Configuration (Stage 2)
+        id: resolve
+        run: |
+          python3 ci/resolve-config.py \
+            --config "${CONFIG_FILE}" \
+            --schema pipeline.config.schema.json \
+            --output resolved-config.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d = json.load(open("resolved-config.json", encoding="utf-8"))
+          svc = d["services"][0]
+          print(f"provider={d['provider']['value']}")
+          print(f"acr_name={d['cloud']['acr_name']['value']}")
+          print(f"aks_cluster={d['cloud']['aks_cluster_name']['value']}")
+          print(f"aks_rg={d['cloud']['aks_resource_group']['value']}")
+          print(f"namespace={d['cloud']['namespace']['value']}")
+          print(f"image_repo={svc['image_repo']['value']}")
+          print(f"dockerfile={svc['dockerfile']['value']}")
+          print(f"dast_mode={d['security']['dast_mode']['value']}")
+          PY
+
+      - name: Upload resolved-config artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-config
+          path: resolved-config.json
+          retention-days: 30
+
+  # 2. Language-Agnostic SAST (Semgrep)
+  gate-sast:
+    name: 'Gate 1 — SAST (Semgrep)'
+    needs: preflight-and-resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: resolved-config, path: . }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install --quiet -r ci/requirements.txt
+      - run: bash ci/install-scanners.sh semgrep
+      - name: Run Language-Agnostic SAST
+        run: |
+          python3 ci/run-sast.py \
+            --resolved-config resolved-config.json \
+            --packs security/semgrep/language-packs.yaml \
+            --policy ci/policy.yaml \
+            --config "${CONFIG_FILE}" \
+            --output reports/semgrep.json \
+            --sarif-output reports/semgrep.sarif \
+            --no-gate
+      - name: DefectDojo Upload (Before Gate)
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          python3 ci/defectdojo_upload.py --scanner semgrep --report reports/semgrep.json --required "${DD_UPLOAD_REQUIRED}"
+      - name: Enforce SAST Policy Gate
+        if: always()
+        run: python3 ci/severity_gate.py --report reports/semgrep.json --format semgrep --scanner semgrep
+
+  # 3. Language-Agnostic SCA & SBOM (Trivy)
+  gate-sca:
+    name: 'Gate 2 — SCA & SBOM (Trivy)'
+    needs: preflight-and-resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: resolved-config, path: . }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install --quiet -r ci/requirements.txt
+      - run: bash ci/install-scanners.sh trivy
+      - name: Run Language-Agnostic SCA & SBOM
+        run: |
+          python3 ci/run-sca.py \
+            --resolved-config resolved-config.json \
+            --policy ci/policy.yaml \
+            --config "${CONFIG_FILE}" \
+            --output reports/trivy-sca.json \
+            --sbom-output reports/sbom.cdx.json \
+            --sarif-output reports/trivy-sca.sarif \
+            --no-gate
+      - name: DefectDojo Upload (Before Gate)
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          python3 ci/defectdojo_upload.py --scanner trivy-sca --report reports/trivy-sca.json --required "${DD_UPLOAD_REQUIRED}"
+      - name: Enforce SCA Policy Gate
+        if: always()
+        run: python3 ci/severity_gate.py --report reports/trivy-sca.json --format trivy --scanner trivy-sca
+
+  # 4. Secret Scanning (Gitleaks) & Dockerfile Lint (Hadolint)
+  gate-secrets-and-dockerfile:
+    name: 'Gate 3/6A — Secrets & Dockerfile'
+    needs: preflight-and-resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install --quiet -r ci/requirements.txt
+      - run: bash ci/install-scanners.sh gitleaks hadolint
+      - name: Run Gitleaks
+        run: |
+          mkdir -p reports
+          set +e
+          gitleaks git . --config security/gitleaks/gitleaks.toml --report-format json --report-path reports/gitleaks-raw.json --exit-code 0 --redact=0
+          RC=$?
+          set -e
+          if [ "${RC}" -ne 0 ] || [ ! -s reports/gitleaks-raw.json ]; then
+            echo "::error::Gitleaks failed (exit ${RC})"
+            exit 1
+          fi
+      - name: Run Hadolint
+        run: |
+          set +e
+          hadolint --config security/hadolint/hadolint.yaml --format json "${{ needs.preflight-and-resolve.outputs.dockerfile }}" > reports/hadolint.json
+          RC=$?
+          set -e
+          if [ ! -s reports/hadolint.json ]; then
+            echo "::error::Hadolint failed to produce report (exit ${RC})"
+            exit 1
+          fi
+      - name: DefectDojo Upload (Before Gate)
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          python3 ci/defectdojo_upload.py --scanner gitleaks --report reports/gitleaks-raw.json --required "${DD_UPLOAD_REQUIRED}"
+          python3 ci/defectdojo_upload.py --scanner hadolint --report reports/hadolint.json --required "${DD_UPLOAD_REQUIRED}"
+      - name: Enforce Gates
+        if: always()
+        run: |
+          python3 ci/severity_gate.py --report reports/gitleaks-raw.json --format gitleaks --scanner gitleaks
+          python3 ci/severity_gate.py --report reports/hadolint.json --format hadolint --scanner hadolint
+
+  # 5. Build, Hardening Dry-Run & DAST (OWASP ZAP)
+  gate-build-hardening-dast:
+    name: 'Gate 6/7 — Hardening & DAST'
+    needs: [preflight-and-resolve, gate-sast, gate-sca, gate-secrets-and-dockerfile]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: resolved-config, path: . }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install --quiet -r ci/requirements.txt
+      - name: Build Container & Validate Hardening Dry-Run
+        run: |
+          docker build -t capstone-local:test -f "${{ needs.preflight-and-resolve.outputs.dockerfile }}" .
+          python3 ci/validate-hardening.py --resolved-config resolved-config.json --image capstone-local:test
+      - name: Run Isolated OWASP ZAP DAST
+        run: |
+          trap 'bash ci/dast-app-manager.sh stop' EXIT
+          bash ci/dast-app-manager.sh start
+          bash ci/run-dast.sh "${{ needs.preflight-and-resolve.outputs.dast_mode }}"
+      - name: DefectDojo Upload (Before Gate)
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          python3 ci/defectdojo_upload.py --scanner zap --report reports/zap-report.xml --required "${DD_UPLOAD_REQUIRED}"
+      - name: Enforce DAST Policy Gate
+        if: always()
+        run: python3 ci/severity_gate.py --report reports/zap-report.json --format zap --scanner zap
+
+  # 6. Supply Chain (Quarantine -> Promote -> Cosign Sign -> Lock) & Deploy via Provider Boundary
+  cloud-supply-chain-and-deploy:
+    name: 'Gate 7B/8 — Provider Supply Chain & Deploy'
+    needs: [preflight-and-resolve, gate-build-hardening-dast]
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.deploy_enabled == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: resolved-config, path: . }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install --quiet -r ci/requirements.txt
+      - run: bash ci/install-scanners.sh cosign
+      - name: Provider Login (OIDC)
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: bash "ci/providers/${{ needs.preflight-and-resolve.outputs.provider }}/login.sh"
+      - name: Push Quarantine, Promote, Cosign Sign & Lock
+        env:
+          ACR_NAME: ${{ needs.preflight-and-resolve.outputs.acr_name }}
+          IMAGE_REPO: ${{ needs.preflight-and-resolve.outputs.image_repo }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          PROV="ci/providers/${{ needs.preflight-and-resolve.outputs.provider }}"
+          docker build -t local-release:build -f "${{ needs.preflight-and-resolve.outputs.dockerfile }}" .
+          Q_REF="$(LOCAL_IMAGE=local-release:build bash "${PROV}/registry-push-quarantine.sh" | tail -1)"
+          QUARANTINE_DIGEST="${Q_REF##*@}"
+          export QUARANTINE_DIGEST
+          bash "${PROV}/registry-promote-lock.sh" --promote
+          IMAGE_DIGEST="${QUARANTINE_DIGEST}"
+          export IMAGE_DIGEST
+          IMAGE_REF="${ACR_NAME}.azurecr.io/${IMAGE_REPO}@${IMAGE_DIGEST}"
+          IMAGE_REF="${IMAGE_REF}" bash ci/cosign-sign.sh
+          IMAGE_REF="${IMAGE_REF}" bash ci/cosign-verify.sh
+          bash "${PROV}/registry-promote-lock.sh" --lock
+          python3 ci/render-manifests.py \
+            --resolved-config resolved-config.json \
+            --image-digest "${IMAGE_REF}" \
+            --output-dir reports/rendered-k8s \
+            --validate-tools
+          AKS_RESOURCE_GROUP="${{ needs.preflight-and-resolve.outputs.aks_rg }}" \
+          AKS_CLUSTER_NAME="${{ needs.preflight-and-resolve.outputs.aks_cluster }}" \
+          NAMESPACE="${{ needs.preflight-and-resolve.outputs.namespace }}" \
+            bash "${PROV}/cluster-login.sh"
+          kubectl apply -f reports/rendered-k8s/bootstrap/
+          kubectl apply -f reports/rendered-k8s/policy/
+          kubectl apply -f reports/rendered-k8s/services/ --recursive
+
+  # 7. Aggregate Required Security Gate
+  security-gate:
+    name: 'Security Gate (required)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: always()
+    needs:
+      - preflight-and-resolve
+      - gate-sast
+      - gate-sca
+      - gate-secrets-and-dockerfile
+      - gate-build-hardening-dast
+    steps:
+      - name: Evaluate All Gates
+        env:
+          R_PRE: ${{ needs.preflight-and-resolve.result }}
+          R_SAST: ${{ needs.gate-sast.result }}
+          R_SCA: ${{ needs.gate-sca.result }}
+          R_SEC: ${{ needs.gate-secrets-and-dockerfile.result }}
+          R_DAST: ${{ needs.gate-build-hardening-dast.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for r in "$R_PRE" "$R_SAST" "$R_SCA" "$R_SEC" "$R_DAST"; do
+            if [ "$r" != "success" ]; then
+              failed=$((failed + 1))
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::${failed} security gate(s) failed — merge/deploy blocked"
+            exit 1
+          fi
+          echo "✅ All required Security Gates PASS"

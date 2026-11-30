@@ -1,14 +1,18 @@
-.PHONY: resolve validate-exceptions test-stage1a test-stage1b test-stage2 help
+.PHONY: doctor resolve validate-exceptions test-stage1a test-stage1b test-stage2 test-stage3 test-stage4 test-stage5 help
 
 PYTHON ?= python3
 
 help:
 	@echo "Targets:"
+	@echo "  make doctor               - Run read-only enterprise preflight diagnostics"
 	@echo "  make resolve              - Resolve pipeline.config.yaml -> resolved-config.json"
 	@echo "  make validate-exceptions  - Validate ci/policy.yaml floor & time-bounded exceptions"
 	@echo "  make test-stage1a         - Run Stage 1A portability & DAST isolation tests"
 	@echo "  make test-stage1b         - Run Stage 1B fail-closed & anti-bypass tests"
 	@echo "  make test-stage2          - Run Stage 2 configuration resolver unit tests"
+
+doctor:
+	bash ci/preflight.sh --mode local
 
 resolve:
 	$(PYTHON) ci/resolve-config.py --config pipeline.config.yaml --schema pipeline.config.schema.json --output resolved-config.json

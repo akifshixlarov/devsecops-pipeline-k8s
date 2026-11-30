@@ -257,6 +257,11 @@ def resolve_configuration(
     if schema_errors:
         raise ValueError("\n".join(schema_errors))
 
+    provider_name = str(cfg["provider"])
+    provider_dir = CI_DIR / "providers" / provider_name
+    if not provider_dir.is_dir():
+        raise ValueError(f"Dəstəklənməyən cloud provider '{provider_name}': '{provider_dir}' tapılmadı.")
+
     # Policy floor & exceptions validation (reusing Stage 1B validate-exceptions.py)
     sec_cfg = cfg.get("security") or {}
     policy_rel = sec_cfg.get("policy_file") or "ci/policy.yaml"
