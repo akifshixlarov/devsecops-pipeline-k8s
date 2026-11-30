@@ -45,6 +45,44 @@ env:
 jobs:
 
   # ═══════════════════════════════════════════════════════════════════════════
+  # STAGE 2 — CENTRAL CONFIGURATION RESOLUTION & ANTI-BYPASS
+  # ═══════════════════════════════════════════════════════════════════════════
+  resolve-config:
+    name: 'Resolve Pipeline Configuration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install gate dependencies
+        run: pip install --quiet -r ci/requirements.txt
+
+      - name: Resolve pipeline.config.yaml
+        run: |
+          python3 ci/resolve-config.py \
+            --config pipeline.config.yaml \
+            --schema pipeline.config.schema.json \
+            --output resolved-config.json
+
+      - name: Upload resolved-config artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-config
+          path: resolved-config.json
+          retention-days: 30
+
+  # ═══════════════════════════════════════════════════════════════════════════
   # GATE 1 — SAST (Semgrep)
   #
   # Nə edir: tətbiq mənbə kodunu pattern/taint analizi ilə yoxlayır.
@@ -648,6 +686,7 @@ jobs:
     timeout-minutes: 5
     if: always()
     needs:
+      - resolve-config
       - gate-1-sast
       - gate-2-sca-sbom
       - gate-3-secret-detection
@@ -659,6 +698,7 @@ jobs:
     steps:
       - name: Evaluate all gates
         env:
+          R_CFG: ${{ needs.resolve-config.result }}
           R_SAST: ${{ needs.gate-1-sast.result }}
           R_SCA: ${{ needs.gate-2-sca-sbom.result }}
           R_SECRET: ${{ needs.gate-3-secret-detection.result }}
@@ -692,6 +732,7 @@ jobs:
             fi
           }
 
+          check "Stage 2 — Config"        "resolve-config" "$R_CFG"
           check "Gate 1 — SAST"           "Semgrep"       "$R_SAST"
           check "Gate 2 — SCA + SBOM"     "Trivy"         "$R_SCA"
           check "Gate 3 — Secret"         "Gitleaks"      "$R_SECRET"

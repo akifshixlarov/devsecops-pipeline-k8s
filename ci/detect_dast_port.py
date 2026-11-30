@@ -62,15 +62,25 @@ def detect_port_from_dockerfile(dockerfile_path: Path) -> int:
     content = dockerfile_path.read_text(encoding="utf-8", errors="replace")
     logical_lines = _join_continuations(content)
 
-    # Hər yeni `FROM` mərhələsində əvvəlki mərhələnin EXPOSE namizədlərini sıfırlayırıq.
+    # Hər yeni `FROM` mərhələsində əvvəlki mərhələnin EXPOSE və ARG namizədlərini sıfırlayırıq.
     seen_from = False
     candidate_ports: list[int] = []
+    stage_args: dict[str, str] = {}
 
     for line in logical_lines:
         m_from = re.match(r"^FROM\s+", line, flags=re.IGNORECASE)
         if m_from:
             seen_from = True
             candidate_ports = []
+            stage_args = {}
+            continue
+
+        m_arg = re.match(r"^ARG\s+([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$", line, flags=re.IGNORECASE)
+        if m_arg and seen_from:
+            arg_name = m_arg.group(1)
+            arg_val = (m_arg.group(2) or "").strip().strip("'\"")
+            if arg_val:
+                stage_args[arg_name] = arg_val
             continue
 
         m_expose = re.match(r"^EXPOSE\s+(.+)$", line, flags=re.IGNORECASE)
@@ -79,13 +89,30 @@ def detect_port_from_dockerfile(dockerfile_path: Path) -> int:
                 raise ValueError("Dockerfile-da `FROM` təlimatından əvvəl `EXPOSE` istifadə olunub.")
             port_specs = m_expose.group(1).split()
             for spec in port_specs:
-                if "$" in spec:
-                    raise ValueError(
-                        f"Dockerfile EXPOSE dəyişən ehtiva edir ('{spec}') və statik həll edilə bilmir. "
-                        "Açıq şəkildə DAST_APP_PORT təyin edin."
+                resolved_spec = spec
+                if "$" in resolved_spec:
+                    # Statik ARG əvəzləməsini yoxla: $VAR və ya ${VAR}
+                    def _sub_arg(match: re.Match[str]) -> str:
+                        var_name = match.group(1) or match.group(2)
+                        if var_name not in stage_args:
+                            raise ValueError(
+                                f"Dockerfile EXPOSE dəyişən ehtiva edir ('{spec}') və statik ARG dəyəri tapılmadı. "
+                                "Açıq şəkildə DAST_APP_PORT / service.port təyin edin."
+                            )
+                        return stage_args[var_name]
+
+                    resolved_spec = re.sub(
+                        r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)",
+                        _sub_arg,
+                        resolved_spec,
                     )
-                if "/" in spec:
-                    port_part, proto = spec.split("/", 1)
+                    if "$" in resolved_spec:
+                        raise ValueError(
+                            f"Dockerfile EXPOSE dəyişən ehtiva edir ('{spec}') və statik həll edilə bilmir. "
+                            "Açıq şəkildə DAST_APP_PORT təyin edin."
+                        )
+                if "/" in resolved_spec:
+                    port_part, proto = resolved_spec.split("/", 1)
                     proto_l = proto.lower()
                     if proto_l == "udp":
                         # HTTP DAST üçün UDP-ni nəzərə almırıq
@@ -93,7 +120,7 @@ def detect_port_from_dockerfile(dockerfile_path: Path) -> int:
                     if proto_l != "tcp":
                         raise ValueError(f"Dəstəklənməyən EXPOSE protokolu: '{spec}'.")
                 else:
-                    port_part = spec
+                    port_part = resolved_spec
 
                 port = _validate_port(port_part, f"{dockerfile_path} EXPOSE '{spec}'")
                 if port not in candidate_ports:

@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# pipeline.config.example.yaml — Company Onboarding Template
+#
+# Copy this file to `pipeline.config.yaml` and fill in your organization's
+# Azure, DefectDojo, and application service details.
+#
+# Deterministic Precedence:
+#   1. Explicit values in `pipeline.config.yaml`
+#   2. Deterministic auto-detection (Dockerfile EXPOSE, USER, lockfiles, etc.)
+#   3. Fail-closed error if required or ambiguous data cannot be resolved
+#
+# Validated strictly against `pipeline.config.schema.json` (unknown keys fail).
+# ─────────────────────────────────────────────────────────────────────────────
+version: 1
+
+# Target cloud platform (fixed stack: Azure AKS + ACR)
+provider: azure
+
+cloud:
+  # Azure Container Registry name (without .azurecr.io)
+  acr_name: mycompanyacr
+  # Azure Kubernetes Service cluster name and Resource Group
+  aks_cluster_name: mycompany-prod-aks
+  aks_resource_group: mycompany-prod-rg
+  # Target Kubernetes namespace
+  namespace: payments-prod
+
+defectdojo:
+  # Base URL of your DefectDojo instance
+  url: https://defectdojo.mycompany.com
+  # Product and Engagement names in DefectDojo
+  product_name: payments-platform
+  engagement_name: CI/CD Security Gates
+
+security:
+  # Central severity gate & policy floor
+  policy_file: ci/policy.yaml
+  # Cosign OIDC trust policy (initialize via: bash ci/init-trust-policy.sh --write)
+  trust_policy_file: security/cosign/trust-policy.env
+  # Default DAST scan mode: baseline (PRs) or active (manual/scheduled)
+  dast_mode: baseline
+  # Minimum blocking severities (cannot loosen ci/policy.yaml policy_floor)
+  fail_on_severities:
+    - critical
+    - high
+
+# Single application = 1 entry. Monorepo = multiple entries.
+services:
+  - name: api-gateway
+    path: services/api-gateway
+    dockerfile: services/api-gateway/Dockerfile
+    # Optional: override Dockerfile EXPOSE if multiple ports or ARG are used
+    # port: 8080
+    # Optional: HTTP readiness/liveness path. If omitted, K8s uses tcpSocket.
+    health_path: /healthz
+    # Optional: ACR repository path (defaults to service name)
+    image_repo: payments/api-gateway
+    hardening:
+      # Optional: extra emptyDir mounts for readOnlyRootFilesystem: true
+      extra_writable_paths:
+        - /tmp
+        - /var/cache/app
+
+  # Example second service in a monorepo:
+  # - name: worker-service
+  #   path: services/worker
+  #   dockerfile: services/worker/Dockerfile
+  #   # health_path omitted -> resolves to tcpSocket probe on detected EXPOSE port
+
+# Optional time-bounded exceptions (max 90 days, no wildcards, CODEOWNERS-protected)
+exceptions: []
+#  - id: EXC-2026-001
+#    scanner: trivy-sca
+#    rule_or_finding: CVE-2026-99999
+#    justification: Upstream vendor fix pending; mitigated by WAF rule #42
+#    approver: "@mycompany/secops-lead"
+#    expires_at: "2027-02-01"

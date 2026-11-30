@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devsecops-pipeline.local/schemas/pipeline.config.schema.json",
+  "title": "DevSecOps Pipeline Configuration",
+  "description": "Single-source-of-truth configuration schema for the Secure CI/CD Pipeline to Cloud Kubernetes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "provider",
+    "cloud",
+    "defectdojo",
+    "services"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Configuration schema version (must be 1)."
+    },
+    "provider": {
+      "type": "string",
+      "enum": ["azure"],
+      "default": "azure",
+      "description": "Target cloud provider (fixed architecture: azure)."
+    },
+    "cloud": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acr_name",
+        "aks_cluster_name",
+        "aks_resource_group",
+        "namespace"
+      ],
+      "properties": {
+        "acr_name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9]{5,50}$",
+          "description": "Azure Container Registry name (alphanumeric, 5-50 chars)."
+        },
+        "aks_cluster_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Azure Kubernetes Service cluster name."
+        },
+        "aks_resource_group": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Azure Resource Group containing the AKS cluster."
+        },
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63,
+          "description": "Target Kubernetes namespace."
+        }
+      }
+    },
+    "defectdojo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "product_name"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https?://.+",
+          "description": "DefectDojo base URL (http:// or https://)."
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "DefectDojo Product name."
+        },
+        "engagement_name": {
+          "type": "string",
+          "minLength": 1,
+          "default": "CI/CD Security Gates",
+          "description": "DefectDojo Engagement name."
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy_file": {
+          "type": "string",
+          "minLength": 1,
+          "default": "ci/policy.yaml"
+        },
+        "trust_policy_file": {
+          "type": "string",
+          "minLength": 1,
+          "default": "security/cosign/trust-policy.env"
+        },
+        "dast_mode": {
+          "type": "string",
+          "enum": ["baseline", "active"],
+          "default": "baseline"
+        },
+        "fail_on_severities": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low"]
+          }
+        }
+      }
+    },
+    "services": {
+      "type": "array",
+      "minItems": 1,
+      "description": "List of deployable application services (1 item for single-app repos, multiple for monorepos).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "path",
+          "dockerfile"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+            "maxLength": 63,
+            "description": "Kubernetes-safe service identifier."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Relative path to service source directory."
+          },
+          "dockerfile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Relative path to service Dockerfile."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Optional explicit container listening port (overrides Dockerfile EXPOSE)."
+          },
+          "health_path": {
+            "type": "string",
+            "pattern": "^/.*",
+            "description": "Optional HTTP readiness/liveness path (e.g., /health). When omitted, K8s uses tcpSocket."
+          },
+          "image_repo": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*$",
+            "description": "Optional ACR repository path (defaults to '<service.name>')."
+          },
+          "hardening": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "extra_writable_paths": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^/.*"
+                },
+                "description": "Additional emptyDir mount paths for readOnlyRootFilesystem containers."
+              },
+              "run_as_user": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional explicit numeric non-root UID override (must match container)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "description": "Time-bounded security exceptions validated against ci/policy.yaml.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "scanner",
+          "rule_or_finding",
+          "justification",
+          "approver",
+          "expires_at"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "scanner": {
+            "type": "string",
+            "enum": [
+              "semgrep",
+              "trivy",
+              "trivy-sca",
+              "trivy-config",
+              "trivy-image",
+              "trivy-image-secret",
+              "gitleaks",
+              "hadolint",
+              "zap",
+              "kyverno",
+              "zizmor"
+            ]
+          },
+          "rule_or_finding": { "type": "string", "minLength": 1 },
+          "justification": { "type": "string", "minLength": 1 },
+          "approver": { "type": "string", "minLength": 1 },
+          "expires_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        }
+      }
+    }
+  }
+}

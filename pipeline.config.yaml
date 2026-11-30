@@ -1,0 +1,40 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# pipeline.config.yaml — Central DevSecOps Pipeline Configuration
+#
+# Single source of truth for application discovery, security gates, DefectDojo,
+# and Azure AKS/ACR deployment targets. Validated against:
+#   pipeline.config.schema.json
+# ─────────────────────────────────────────────────────────────────────────────
+version: 1
+provider: azure
+
+cloud:
+  acr_name: devsecopspipelineacr
+  aks_cluster_name: devsecops-aks-cluster
+  aks_resource_group: devsecops-rg
+  namespace: devsecops-app
+
+defectdojo:
+  url: http://localhost:8080
+  product_name: devsecops-pipeline-k8s
+  engagement_name: CI/CD Security Gates
+
+security:
+  policy_file: ci/policy.yaml
+  trust_policy_file: security/cosign/trust-policy.env
+  dast_mode: baseline
+  fail_on_severities:
+    - critical
+    - high
+
+services:
+  - name: app
+    path: app
+    dockerfile: app/Dockerfile
+    health_path: /health
+    image_repo: devsecops/app
+    hardening:
+      extra_writable_paths:
+        - /tmp
+
+exceptions: []
