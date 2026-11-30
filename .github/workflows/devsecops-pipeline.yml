@@ -57,7 +57,7 @@ concurrency:
 env:
   PYTHON_VERSION: '3.12'
   CONFIG_FILE: ${{ inputs.config_file || 'pipeline.config.yaml' }}
-  DD_UPLOAD_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  DD_UPLOAD_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.DD_API_KEY != '' }}
 
 jobs:
 

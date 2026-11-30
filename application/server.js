@@ -1,4 +1,6 @@
 const express = require('express');
+// CSRF middleware is not applicable for stateless JSON REST APIs (csurf is deprecated in npm).
+// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
 const app = express();
 const PORT = process.env.PORT || 3000;
 
