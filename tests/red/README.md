@@ -18,6 +18,7 @@ RED test qaçılmaz olaraq Gate 3-ü bloklayardı.
 | Fayl | Gate | Gözlənilən nəticə |
 |---|---|---|
 | `sast-vulnerable.js.txt` | Gate 1 (Semgrep) | 7 finding, hamısı HIGH → FAIL |
+| `run-dast-test.sh` | Gate 7 (OWASP ZAP DAST) | GREEN baseline PASS, RED high alert FAIL, fail-closed validation |
 
 Qalan gate-lərin RED testləri (SCA, Secret, IaC, Image, DAST, Runtime)
 Phase 9-da tam şəkildə qurulacaq.

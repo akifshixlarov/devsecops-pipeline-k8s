@@ -99,3 +99,13 @@ scanners:
     low:      { action: block }
     unknown:  { action: block }
 
+  # DAST — Dynamic Application Security Testing (OWASP ZAP — Phase 7)
+  # Baseline və Active skan tapıntıları.
+  # Critical və High → BLOCK, Medium → WARN (max 10), Low / Info → WARN.
+  zap:
+    critical: { action: block }
+    high:     { action: block }
+    medium:   { action: warn, max_allowed: 10 }
+    low:      { action: warn }
+    unknown:  { action: warn }
+

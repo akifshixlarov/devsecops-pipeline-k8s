@@ -1,0 +1,124 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# PHASE 7 — DAST (Dynamic Application Security Testing with OWASP ZAP)
+#
+# AXIN:
+#   PR / Push / Manual Dispatch
+#        ↓
+#   İzolə edilmiş test konteynerinin hazırlanması və işə salınması
+#        ↓
+#   Health Check (/health -> 200 OK)
+#        ↓
+#   OWASP ZAP İcrası (Baseline Scan və ya Active Scan)
+#        ↓
+#   Hesabat generasiyası (JSON, HTML, XML)
+#        ↓
+#   Hesabat validasiyası (fail-closed)
+#        ↓
+#   DefectDojo Upload (reimport-scan)
+#        ↓
+#   Severity Gate qərarı (ci/severity_gate.py)
+#        ↓
+#   Konteynerlərin və mühitin təmizlənməsi (always)
+# ═════════════════════════════════════════════════════════════════════════════
+name: DAST Security Scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      scan_mode:
+        description: 'ZAP skan rejimi (baseline = passiv/spider, active = aktiv penetrasiya)'
+        required: true
+        default: 'baseline'
+        type: choice
+        options:
+          - baseline
+          - active
+  schedule:
+    # Həftəlik bazar günü gecə dərin aktiv skan
+    - cron: '0 2 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.12'
+  ZAP_IMAGE: 'zaproxy/zap-stable:2.16.0'
+  DD_UPLOAD_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  dast-scan:
+    name: 'Gate 7 — DAST (OWASP ZAP)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install --quiet -r ci/requirements.txt
+
+      - name: Build isolated test application image
+        run: |
+          echo "Hardened application container build edilir..."
+          docker build -t capstone-local:test app/
+
+      - name: Start test application and verify health
+        run: |
+          bash ci/dast-app-manager.sh start
+
+      - name: Run OWASP ZAP DAST scan
+        run: |
+          SCAN_MODE="${{ github.event.inputs.scan_mode || (github.event_name == 'schedule' && 'active' || 'baseline') }}"
+          echo "Seçilmiş DAST rejimi: ${SCAN_MODE}"
+          bash ci/run-dast.sh "${SCAN_MODE}"
+
+      - name: Stop test application
+        if: always()
+        run: |
+          bash ci/dast-app-manager.sh stop || true
+
+      - name: Upload DAST reports as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-zap-reports
+          path: reports/zap-*
+          retention-days: 30
+
+      # ── ADDIM SIRASI KRİTİKDİR: DefectDojo upload ƏVVƏL, gate SONRA ────────
+      - name: DefectDojo — Reimport DAST Scan
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          python3 ci/defectdojo_upload.py \
+            --scanner zap \
+            --report reports/zap-report.xml \
+            --test-title "OWASP ZAP DAST Scan" \
+            --required "${DD_UPLOAD_REQUIRED}"
+
+      - name: Severity Gate — DAST
+        if: always()
+        run: |
+          python3 ci/severity_gate.py \
+            --report reports/zap-report.json \
+            --format zap \
+            --scanner zap

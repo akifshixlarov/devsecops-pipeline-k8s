@@ -529,6 +529,81 @@ jobs:
             --scanner zizmor
 
   # ═══════════════════════════════════════════════════════════════════════════
+  # GATE 7 — DAST (OWASP ZAP — Phase 7)
+  #
+  # Nə edir: işlək tətbiq konteynerini xarici HTTP request-lərlə dinamik yoxlayır.
+  # Hansı threat: runtime misconfiguration, təhlükəsizlik başlıqlarının olmaması,
+  #               informasiya sızması, cookie və cache riskləri.
+  # Failure davranışı: HIGH/CRITICAL finding → gate exit 1 → merge bloklanır.
+  # ═══════════════════════════════════════════════════════════════════════════
+  gate-7-dast:
+    name: 'Gate 7 — DAST (OWASP ZAP)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install --quiet -r ci/requirements.txt
+
+      - name: Build isolated test container
+        run: |
+          docker build -t capstone-local:test app/
+
+      - name: Start test application
+        run: |
+          bash ci/dast-app-manager.sh start
+
+      - name: Run OWASP ZAP Baseline Scan
+        run: |
+          bash ci/run-dast.sh baseline
+
+      - name: Stop test application
+        if: always()
+        run: |
+          bash ci/dast-app-manager.sh stop || true
+
+      - name: Upload DAST artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-7-dast-reports
+          path: reports/zap-*
+          retention-days: 30
+
+      # ── ADDIM SIRASI KRİTİKDİR: upload ƏVVƏL, gate SONRA ──────────────────
+      - name: 'DefectDojo — reimport (gate-dən ƏVVƏL)'
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DD_URL }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
+        run: |
+          python3 ci/defectdojo_upload.py \
+            --scanner zap \
+            --report reports/zap-report.xml \
+            --test-title "OWASP ZAP Baseline Scan" \
+            --required "${DD_UPLOAD_REQUIRED}"
+
+      - name: 'Severity gate — DAST'
+        if: always()
+        run: |
+          python3 ci/severity_gate.py \
+            --report reports/zap-report.json \
+            --format zap \
+            --scanner zap
+
+  # ═══════════════════════════════════════════════════════════════════════════
   # AGGREGATE GATE — bypass qarşısını alan tək required status check
   #
   # NİYƏ BU JOB VAR:
@@ -558,6 +633,7 @@ jobs:
       - gate-3-secret-detection
       - gate-4-iac
       - gate-4b-ci-security
+      - gate-7-dast
     permissions:
       contents: read
     steps:
@@ -568,6 +644,7 @@ jobs:
           R_SECRET: ${{ needs.gate-3-secret-detection.result }}
           R_IAC: ${{ needs.gate-4-iac.result }}
           R_CI: ${{ needs.gate-4b-ci-security.result }}
+          R_DAST: ${{ needs.gate-7-dast.result }}
         run: |
           set -euo pipefail
           {
@@ -600,6 +677,7 @@ jobs:
           check "Gate 3 — Secret"         "Gitleaks"      "$R_SECRET"
           check "Gate 4 — IaC"            "Trivy config"  "$R_IAC"
           check "Gate 4B — CI/CD"         "zizmor"        "$R_CI"
+          check "Gate 7 — DAST"           "OWASP ZAP"     "$R_DAST"
 
           echo "" >> "$GITHUB_STEP_SUMMARY"
 

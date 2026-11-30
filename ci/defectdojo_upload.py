@@ -26,6 +26,7 @@ import json
 import os
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 # Ensure UTF-8 output encoding across platforms (Windows / Linux)
@@ -83,6 +84,26 @@ def validate_report(scanner: str, report: Path) -> tuple[bool, str]:
     raw = report.read_text(encoding="utf-8", errors="replace").strip()
     if not raw:
         return False, f"report faylı tamamilə boşdur (0 byte): `{report}`"
+
+    # ZAP həm XML, həm də JSON formatında hesabat yarada bilər
+    if scanner == "zap":
+        if raw.startswith("<") or report.suffix == ".xml":
+            try:
+                root = ET.fromstring(raw)
+                if "OWASPZAPReport" not in root.tag and "report" not in root.tag.lower():
+                    return False, "ZAP XML report kök elementi <OWASPZAPReport> deyil"
+                return True, "valid"
+            except Exception as exc:
+                return False, f"ZAP report etibarlı XML deyil ({exc})"
+        else:
+            try:
+                doc = json.loads(raw)
+                if not isinstance(doc, dict) or ("site" not in doc and "@programName" not in doc):
+                    return False, "ZAP JSON report gözlənilən strukturda deyil"
+                return True, "valid"
+            except ValueError as exc:
+                return False, f"ZAP report etibarlı JSON deyil ({exc})"
+
     try:
         doc = json.loads(raw)
     except ValueError as exc:

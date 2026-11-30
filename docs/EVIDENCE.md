@@ -88,3 +88,37 @@ The severity gate policy ([ci/policy.yaml](file:///e:/Main%20Programs/dell/Proje
    - GREEN Test execution log: [evidence/defectdojo/import-logs/green-test.log](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/defectdojo/import-logs/green-test.log)
 2. **DefectDojo Documentation**:
    - [evidence/defectdojo/README.md](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/defectdojo/README.md)
+
+---
+
+## Phase 7 — Dynamic Application Security Testing (DAST) with OWASP ZAP
+
+### Implementation
+- **Isolated Target Lifecycle**: [ci/dast-app-manager.sh](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/ci/dast-app-manager.sh)
+  - Runs hardened application container (`capstone-local:test`) under non-root UID `65532`.
+  - Verifies HTTP liveness via `/health` endpoint before triggering scans.
+  - Enforces container termination and cleanup via trap handlers.
+- **DAST Runner**: [ci/run-dast.sh](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/ci/run-dast.sh)
+  - Pinned official ZAP image: `zaproxy/zap-stable:2.16.0`.
+  - Supports `baseline` (passive analysis + spider) and `active` (penetration scan) modes.
+  - Generates JSON (`reports/zap-report.json`), HTML (`reports/zap-report.html`), and XML (`reports/zap-report.xml`).
+- **DefectDojo Upload & Validation**: [ci/defectdojo_upload.py](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/ci/defectdojo_upload.py)
+  - Parser: `ZAP Scan` (accepts XML format for DefectDojo compatibility).
+  - Validates XML structure before upload; rejects 0-byte and corrupted reports.
+  - Verifies imported Test ID and active finding counts via API.
+- **Severity Gate Decision**: [ci/severity_gate.py](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/ci/severity_gate.py)
+  - Added native `parse_zap` parser with risk code mapping (`3`->`high`, `2`->`medium`, `1`->`low`, `0`->`low`).
+  - Ignores False Positive confidence alerts (`confidence: "0"`).
+  - Enforces policy from [ci/policy.yaml](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/ci/policy.yaml) (`critical: block`, `high: block`, `medium: {action: warn, max_allowed: 10}`, `low: warn`).
+
+### Evidence Artifacts
+- **Evidence Directory**: [evidence/dast/README.md](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/dast/README.md)
+- **Scan Reports**:
+  - JSON: [evidence/dast/zap-report.json](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/dast/zap-report.json)
+  - HTML: [evidence/dast/zap-report.html](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/dast/zap-report.html)
+  - XML: [evidence/dast/zap-report.xml](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/dast/zap-report.xml)
+- **DefectDojo Verification**:
+  - Test ID `11` registered under Engagement `CI/CD Security Gates`.
+  - Active Findings JSON: [evidence/dast/defectdojo-findings.json](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/dast/defectdojo-findings.json)
+- **Test Harness Output**:
+  - Automated RED/GREEN test execution: [evidence/dast/red-green-test.log](file:///e:/Main%20Programs/dell/Projects/devsecops-pipeline-k8s/evidence/dast/red-green-test.log) (5/5 PASS)

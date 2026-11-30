@@ -119,6 +119,12 @@ def scanner_errors(fmt: str, doc: Any) -> list[str]:
             for notif in (run.get("invocations") or [{}])[0].get("toolExecutionNotifications", []) or []:
                 if str(notif.get("level", "")).lower() == "error":
                     errs.append(str((notif.get("message") or {}).get("text", ""))[:200])
+    elif fmt == "zap":
+        if not isinstance(doc, dict):
+            errs.append("ZAP çıxışı JSON obyekti deyil")
+            return errs
+        if "@programName" not in doc and "site" not in doc:
+            errs.append("ZAP hesabatında '@programName' və ya 'site' sahəsi tapılmadı")
     return errs
 
 
@@ -277,12 +283,60 @@ def parse_hadolint(doc: Any) -> list[dict]:
     return out
 
 
+def parse_zap(doc: Any) -> list[dict]:
+    """
+    OWASP ZAP JSON hesabatı (`zap-baseline.py -J zap-report.json`).
+
+    ZAP riskcode:
+      3 -> High
+      2 -> Medium
+      1 -> Low
+      0 -> Informational (low kimi normalize olunur)
+
+    ZAP confidence:
+      0 -> False Positive (nəzərə alınmır)
+    """
+    out = []
+    if not isinstance(doc, dict):
+        return out
+
+    sites = doc.get("site", [])
+    if isinstance(sites, dict):
+        sites = [sites]
+
+    for site in sites or []:
+        site_name = site.get("@name", "?")
+        for alert in site.get("alerts", []) or []:
+            # False Positive olanları nəzərə alma
+            if str(alert.get("confidence", "")) == "0":
+                continue
+
+            riskcode = str(alert.get("riskcode", "0"))
+            risk_map = {"3": "high", "2": "medium", "1": "low", "0": "low"}
+            riskdesc = str(alert.get("riskdesc", "")).split()[0].lower() if alert.get("riskdesc") else ""
+            sev = risk_map.get(riskcode, _norm_sev(riskdesc, default="low"))
+
+            instances = alert.get("instances", [])
+            loc = instances[0].get("uri", site_name) if instances else site_name
+            plugin_id = alert.get("pluginid") or alert.get("alertRef") or "alert"
+            name = alert.get("name") or alert.get("alert") or "ZAP tapıntısı"
+
+            out.append({
+                "severity": sev,
+                "id": f"zap-{plugin_id}",
+                "location": loc,
+                "title": name[:160],
+            })
+    return out
+
+
 PARSERS = {
     "semgrep": parse_semgrep,
     "trivy": parse_trivy,
     "gitleaks": parse_gitleaks,
     "sarif": parse_sarif,
     "hadolint": parse_hadolint,
+    "zap": parse_zap,
 }
 
 
