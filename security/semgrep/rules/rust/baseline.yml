@@ -1,0 +1,8 @@
+rules:
+  - id: rust-unsafe-block
+    languages: [rust]
+    severity: INFO
+    message: Audit unsafe block usage in Rust.
+    metadata:
+      impact: LOW
+    pattern: unsafe { ... }

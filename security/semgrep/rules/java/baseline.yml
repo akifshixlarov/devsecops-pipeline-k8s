@@ -1,0 +1,8 @@
+rules:
+  - id: java-runtime-exec
+    languages: [java]
+    severity: ERROR
+    message: Avoid Runtime.getRuntime().exec() with untrusted input.
+    metadata:
+      impact: HIGH
+    pattern: Runtime.getRuntime().exec(...)

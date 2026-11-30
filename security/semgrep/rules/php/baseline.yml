@@ -1,0 +1,8 @@
+rules:
+  - id: php-no-eval
+    languages: [php]
+    severity: ERROR
+    message: Avoid eval() in PHP.
+    metadata:
+      impact: HIGH
+    pattern: eval(...)

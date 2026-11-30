@@ -21,7 +21,7 @@ for f in .github/workflows/security.yml .github/dependabot.yml .gitleaksignore \
          ci/severity_gate.py ci/defectdojo_upload.py ci/redact_gitleaks.py \
          ci/policy.yaml ci/requirements.txt ci/scanner-versions.env \
          ci/install-scanners.sh ci/pin-actions.sh \
-         security/semgrep/rules/capstone-nodejs.yml security/gitleaks/gitleaks.toml \
+         security/semgrep/rules/javascript/capstone-nodejs.yml security/gitleaks/gitleaks.toml \
          security/trivy/trivy.yaml \
          tests/red/run-red-test.sh tests/red/sast-vulnerable.js.txt tests/red/README.md; do check "$f"; done
 

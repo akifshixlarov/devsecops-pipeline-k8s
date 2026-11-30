@@ -1,0 +1,8 @@
+rules:
+  - id: ruby-kernel-eval
+    languages: [ruby]
+    severity: ERROR
+    message: Avoid eval() in Ruby.
+    metadata:
+      impact: HIGH
+    pattern: eval(...)

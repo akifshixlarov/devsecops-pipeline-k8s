@@ -1,0 +1,15 @@
+rules:
+  - id: python-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: Avoid subprocess with shell=True; use argument lists instead.
+    metadata:
+      impact: HIGH
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+  - id: python-no-eval
+    languages: [python]
+    severity: ERROR
+    message: Avoid eval() on untrusted input.
+    metadata:
+      impact: HIGH
+    pattern: eval(...)

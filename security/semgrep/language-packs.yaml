@@ -1,0 +1,58 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# security/semgrep/language-packs.yaml — Versioned Language-to-Pack Mapping
+#
+# Bütün Semgrep Registry pack-ları `semgrep --validate --config <pack> --metrics=off`
+# ilə doğrulandı (Semgrep 1.173.0). `auto` QƏTİYYƏN istifadə edilmir.
+# ─────────────────────────────────────────────────────────────────────────────
+version: 1
+
+base_packs:
+  - p/default
+  - p/security-audit
+  - p/owasp-top-ten
+
+languages:
+  javascript:
+    registry_packs:
+      - p/javascript
+    custom_rules_dir: security/semgrep/rules/javascript
+
+  typescript:
+    registry_packs:
+      - p/typescript
+    custom_rules_dir: security/semgrep/rules/typescript
+
+  python:
+    registry_packs:
+      - p/python
+    custom_rules_dir: security/semgrep/rules/python
+
+  go:
+    registry_packs:
+      - p/golang
+    custom_rules_dir: security/semgrep/rules/go
+
+  java:
+    registry_packs:
+      - p/java
+    custom_rules_dir: security/semgrep/rules/java
+
+  csharp:
+    registry_packs:
+      - p/csharp
+    custom_rules_dir: security/semgrep/rules/csharp
+
+  ruby:
+    registry_packs:
+      - p/ruby
+    custom_rules_dir: security/semgrep/rules/ruby
+
+  php:
+    registry_packs:
+      - p/php
+    custom_rules_dir: security/semgrep/rules/php
+
+  rust:
+    registry_packs:
+      - p/rust
+    custom_rules_dir: security/semgrep/rules/rust

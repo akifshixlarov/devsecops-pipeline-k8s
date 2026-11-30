@@ -1,0 +1,8 @@
+rules:
+  - id: ts-no-eval
+    languages: [typescript]
+    severity: ERROR
+    message: Avoid dynamic eval() execution in TypeScript.
+    metadata:
+      impact: HIGH
+    pattern: eval(...)
