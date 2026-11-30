@@ -27,39 +27,74 @@ cd "${REPO_ROOT}"
 POLICY_FILE="security/cosign/trust-policy.env"
 WORKFLOW_FILE="build.yml"
 BRANCH="main"
+REMOTE_NAME="origin"
 WRITE=0
-OWNER="akifshixlarov"
-REPO="devsecops-pipeline-k8s"
+OWNER=""
+REPO=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --write)     WRITE=1; shift ;;
-    --owner)     OWNER="$2"; shift 2 ;;
-    --repo)      REPO="$2"; shift 2 ;;
-    --workflow)  WORKFLOW_FILE="$2"; shift 2 ;;
-    --branch)    BRANCH="$2"; shift 2 ;;
+    --owner)     OWNER="${2:-}"; shift 2 ;;
+    --repo)      REPO="${2:-}"; shift 2 ;;
+    --workflow)  WORKFLOW_FILE="${2:-}"; shift 2 ;;
+    --branch)    BRANCH="${2:-}"; shift 2 ;;
+    --remote)    REMOTE_NAME="${2:-}"; shift 2 ;;
     *) echo "Naməlum arqument: $1" >&2; exit 2 ;;
   esac
 done
 
 # ── git remote-dan owner/repo çıxarmaq ──────────────────────────────────────
 if [ -z "${OWNER}" ] || [ -z "${REPO}" ]; then
-  REMOTE="$(git remote get-url origin 2>/dev/null || echo '')"
+  REMOTE="$(git remote get-url "${REMOTE_NAME}" 2>/dev/null || echo '')"
   if [ -z "${REMOTE}" ]; then
-    echo "${RED}✗ git remote 'origin' tapılmadı.${RST}" >&2
+    echo "${RED}✗ git remote '${REMOTE_NAME}' tapılmadı (şəxsi repo fallback-ı qadağandır).${RST}" >&2
     echo "  --owner və --repo arqumentlərini əl ilə verin, məsələn:" >&2
     echo "    bash ci/init-trust-policy.sh --write --owner myorg --repo myrepo" >&2
     exit 1
   fi
-  # Həm SSH (git@github.com:owner/repo.git), həm HTTPS formatını dəstəkləyir.
-  SLUG="$(printf '%s' "${REMOTE}" \
-    | sed -E 's#^git@github\.com:##; s#^https://github\.com/##; s#\.git$##')"
-  OWNER="${OWNER:-${SLUG%%/*}}"
-  REPO="${REPO:-${SLUG##*/}}"
+
+  PARSED="$(REMOTE_URL="${REMOTE}" python3 - <<'PY'
+import os, re, sys
+from urllib.parse import urlparse
+
+raw = os.environ["REMOTE_URL"].strip().rstrip("/")
+if raw.endswith(".git"):
+    raw = raw[:-4]
+
+slug = ""
+if raw.startswith("git@"):
+    # git@github.com:owner/repo
+    m = re.match(r"^[^@]+@[^:]+:(.+)$", raw)
+    if m:
+        slug = m.group(1)
+elif "://" in raw:
+    p = urlparse(raw)
+    slug = p.path.lstrip("/")
+
+parts = [x for x in slug.split("/") if x]
+if len(parts) != 2:
+    print(f"ERROR: Git remote URL-dən owner/repo çıxarıla bilmədi: '{os.environ['REMOTE_URL']}'", file=sys.stderr)
+    sys.exit(1)
+
+print(f"{parts[0]}\t{parts[1]}")
+PY
+)" || exit 1
+
+  DETECTED_OWNER="${PARSED%%$'\t'*}"
+  DETECTED_REPO="${PARSED#*$'\t'}"
+  OWNER="${OWNER:-${DETECTED_OWNER}}"
+  REPO="${REPO:-${DETECTED_REPO}}"
 fi
 
-if [ -z "${OWNER}" ] || [ -z "${REPO}" ] || [ "${OWNER}" = "${REPO}" ]; then
+if [ -z "${OWNER}" ] || [ -z "${REPO}" ]; then
   echo "${RED}✗ owner/repo müəyyən edilmədi (alınan: '${OWNER}/${REPO}')${RST}" >&2
+  exit 1
+fi
+
+# Wildcard və ya etibarsız simvolları rədd et
+if printf '%s/%s' "${OWNER}" "${REPO}" | grep -qE '[*?[:space:]]'; then
+  echo "${RED}✗ owner/repo wildcard və ya boşluq ehtiva edə bilməz: '${OWNER}/${REPO}'${RST}" >&2
   exit 1
 fi
 

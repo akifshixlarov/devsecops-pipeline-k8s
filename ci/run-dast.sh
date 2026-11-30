@@ -19,10 +19,24 @@ mkdir -p "${REPORTS_DIR}"
 
 ZAP_IMAGE="${ZAP_IMAGE:-zaproxy/zap-stable:2.16.0}"
 SCAN_MODE="${1:-baseline}"
-DAST_TARGET_URL="${DAST_TARGET_URL:-http://host.docker.internal:3000}"
+DAST_NETWORK="${DAST_NETWORK:-capstone-dast-net}"
+DAST_CONTAINER_NAME="${DAST_CONTAINER_NAME:-capstone-dast-target}"
+DOCKERFILE_PATH="${DAST_DOCKERFILE:-${REPO_ROOT}/app/Dockerfile}"
 CONFIG_FILE="${REPO_ROOT}/security/zap/zap-baseline.conf"
 
 log() { printf '[run-dast] %s\n' "$*" >&2; }
+
+if [ -z "${DAST_TARGET_URL:-}" ]; then
+  APP_PORT="$(python3 "${REPO_ROOT}/ci/detect_dast_port.py" --dockerfile "${DOCKERFILE_PATH}")"
+  DAST_TARGET_URL="http://${DAST_CONTAINER_NAME}:${APP_PORT}"
+fi
+
+NET_ARGS=()
+if docker network inspect "${DAST_NETWORK}" >/dev/null 2>&1; then
+  NET_ARGS=(--network "${DAST_NETWORK}")
+else
+  NET_ARGS=(--add-host="host.docker.internal:host-gateway")
+fi
 
 log "DAST skanı başladılır..."
 log "Mode: ${SCAN_MODE}"
@@ -50,7 +64,7 @@ fi
 log "Konteyner icra olunur..."
 set +e
 docker run --rm \
-  --add-host="host.docker.internal:host-gateway" \
+  "${NET_ARGS[@]}" \
   -v "${REPORTS_DIR}:/zap/wrk/:rw" \
   "${CONFIG_MOUNT[@]}" \
   "${ZAP_IMAGE}" \
