@@ -19,7 +19,7 @@ for f in docs/threat-model.md \
 
 echo ""
 echo "── Phase 2 — GitHub Actions Security Gates ──"
-for f in .github/workflows/security.yml .github/dependabot.yml .gitleaksignore \
+for f in .github/workflows/devsecops-pipeline.yml .github/dependabot.yml .gitleaksignore \
          ci/severity_gate.py ci/defectdojo_upload.py ci/redact_gitleaks.py \
          ci/policy.yaml ci/requirements.txt ci/scanner-versions.env \
          ci/install-scanners.sh ci/pin-actions.sh \
@@ -34,8 +34,7 @@ for f in .githooks/pre-commit ci/setup-hooks.sh \
 
 echo ""
 echo "── Phase 3 — Build + Image Security (ACR) ──"
-for f in .github/workflows/build.yml \
-         ci/azure-login.sh ci/acr-promote.sh ci/redact_trivy_secrets.py \
+for f in ci/azure-login.sh ci/acr-promote.sh ci/redact_trivy_secrets.py \
          security/hadolint/hadolint.yaml docs/azure-setup.md \
          tests/red/run-image-test.sh tests/red/Dockerfile.red.txt; do check "$f"; done
 
@@ -47,8 +46,7 @@ for f in ci/cosign-sign.sh ci/cosign-verify.sh ci/acr-lock.sh ci/init-trust-poli
 
 echo ""
 echo "── Phase 5 — AKS + Hardened Deployment ──"
-for f in .github/workflows/deploy.yml \
-         k8s/bootstrap/namespace.yaml k8s/bootstrap/rbac.yaml \
+for f in k8s/bootstrap/namespace.yaml k8s/bootstrap/rbac.yaml \
          k8s/bootstrap/networkpolicy.yaml k8s/bootstrap/service.yaml \
          k8s/app/deployment.yaml k8s/app/pdb.yaml \
          k8s/policy/kyverno-verify-images.yaml \
@@ -57,8 +55,10 @@ for f in .github/workflows/deploy.yml \
          tests/red/run-k8s-test.sh tests/red/Deployment.red.txt; do check "$f"; done
 
 echo ""
-echo "── Evidence toplama ──"
-for f in tests/red/make-red-branch.sh docs/evidence-plan.md; do check "$f"; done
+echo "── Evidence toplama & Phase 9 Proof Matrix ──"
+for f in tests/red/make-red-branch.sh docs/evidence-plan.md \
+         tests/red/run-cicd-security-test.sh tests/verify-all-gates.sh \
+         docs/red-green-proof-matrix.md; do check "$f"; done
 
 echo ""
 echo "── Icra icazeleri (+x) ──"
@@ -69,6 +69,7 @@ for f in .githooks/pre-commit ci/install-scanners.sh ci/pin-actions.sh \
          tests/red/run-image-test.sh tests/red/run-supply-chain-test.sh \
          ci/aks-login.sh ci/k8s-deploy.sh ci/k8s-evidence.sh \
          ci/render-kyverno-policy.sh tests/red/run-k8s-test.sh \
+         tests/red/run-cicd-security-test.sh tests/verify-all-gates.sh \
          tests/red/make-red-branch.sh tests/verify-structure.sh; do
   if [ -x "$f" ]; then printf '  \033[32m✅\033[0m +x %s\n' "$f"
   else printf '  \033[33m⚠️  +x YOXDUR:\033[0m %s\n' "$f"; fi

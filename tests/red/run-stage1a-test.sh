@@ -15,7 +15,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}"
 
 GRN=$'\033[32m'; RED=$'\033[31m'; BLD=$'\033[1m'; RST=$'\033[0m'
-PASS=0; FAIL=0
+PASS=0; FAIL=0; SKIP=0
 TMP="$(mktemp -d)"
 cleanup() {
   rm -rf "${TMP}"
@@ -57,7 +57,7 @@ p="$(python3 ci/detect_dast_port.py --dockerfile "${TMP}/Dockerfile.tcp")"
                     || record FAIL "TCP suffix + UDP ignored" "got '${p}'"
 
 cat > "${TMP}/Dockerfile.multistage" <<'EOF'
-FROM node:20 AS builder
+FROM node:20 AS builde
 EXPOSE 9999
 FROM gcr.io/distroless/nodejs20-debian12:nonroot AS runtime
 EXPOSE 5000
@@ -127,6 +127,7 @@ if docker image inspect capstone-local:test >/dev/null 2>&1; then
   fi
 else
   echo "  (capstone-local:test image yoxdur — live container binding testi atlandı)"
+  SKIP=$((SKIP+1))
 fi
 
 # Verify missing readiness endpoint fails cleanly
@@ -212,5 +213,6 @@ python3 -m py_compile ci/detect_dast_port.py ci/defectdojo_upload.py ci/severity
 
 echo ""
 echo "${BLD}════════════════════════════════════════════════════════════════${RST}"
-echo "Nəticə: ${PASS} keçdi, ${FAIL} uğursuz oldu."
+echo "Nəticə: ${PASS} keçdi, ${FAIL} uğursuz oldu, ${SKIP} atlandı."
+echo "RESULT pass=${PASS} fail=${FAIL} skip=${SKIP}"
 [ "${FAIL}" -eq 0 ] && exit 0 || exit 1

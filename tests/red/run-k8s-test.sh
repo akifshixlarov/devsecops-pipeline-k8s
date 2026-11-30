@@ -8,7 +8,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "${REPO_ROOT}"
 
 GRN=$'\033[32m'; RED=$'\033[31m'; BLD=$'\033[1m'; RST=$'\033[0m'
-PASS=0; FAIL=0
+PASS=0; FAIL=0; SKIP=0
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP}"' EXIT
 
 record() {
@@ -42,6 +42,7 @@ if command -v kubeconform >/dev/null 2>&1; then
   fi
 else
   echo "  (kubeconform yoxdur — atlanir)"
+  SKIP=$((SKIP+1))
 fi
 
 # ── [2] GREEN: oz Gate 4-umuzden kecir ──────────────────────────────────────
@@ -56,6 +57,7 @@ if command -v trivy >/dev/null 2>&1; then
                   || record FAIL "hardened manifestler PASS" "exit ${rc} — HIGH/CRITICAL tapinti var"
 else
   echo "  (trivy yoxdur — atlanir: bash ci/install-scanners.sh trivy)"
+  SKIP=$((SKIP+1))
 fi
 
 # ── [3] RED: zeif manifest bloklanmalidir ───────────────────────────────────
@@ -77,6 +79,7 @@ print('    tapintilar:', dict(c))"
                   || record FAIL "zeif manifest BLOKLANDI" "exit ${rc} — gate islemir!"
 else
   echo "  (trivy yoxdur — atlanir)"
+  SKIP=$((SKIP+1))
 fi
 
 # ── [4] RED: tag ile deploy redd edilmelidir ────────────────────────────────
@@ -142,7 +145,8 @@ done
 
 echo ""
 echo "${BLD}═══════════════════════════════════════════════${RST}"
-echo "  PASS: ${PASS}   FAIL: ${FAIL}"
+echo "  PASS: ${PASS}   FAIL: ${FAIL}   SKIP: ${SKIP}"
+echo "RESULT pass=${PASS} fail=${FAIL} skip=${SKIP}"
 echo ""
 [ "${FAIL}" -eq 0 ] && { echo "  ${GRN}${BLD}Phase 5 Kubernetes hardening: PASS${RST}"; echo ""; exit 0; }
 echo "  ${RED}${BLD}Phase 5 Kubernetes hardening: FAIL${RST}"; echo ""; exit 1

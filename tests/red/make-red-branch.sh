@@ -3,10 +3,10 @@
 # make-red-branch.sh — capstone evidence üçün qəsdən RED pipeline yaradır.
 #
 # Hər çağırış:
-#   1. main-dən təmiz branch açır
-#   2. YALNIZ bir gate-i pozan minimal dəyişiklik edir
+#   1. main-dən təmiz branch açı
+#   2. YALNIZ bir gate-i pozan minimal dəyişiklik edi
 #   3. commit + push edir (pre-commit hook bypass problemi həll olunur)
-#   4. PR açır və Actions linkini verir
+#   4. PR açır və Actions linkini veri
 #
 # NİYƏ AYRICA BRANCH (main-də deyil):
 #   RED pipeline-lar GitHub Actions tarixçəsində ƏBƏDİ qalır. Bu, bizim
@@ -17,7 +17,7 @@
 # NİYƏ HƏR GATE ÜÇÜN AYRICA BRANCH:
 #   Bir branch-də bütün zəiflikləri inject etsək, pipeline ilk uğursuz
 #   gate-də dayanmır (job-lar paraleldir), lakin screenshot-da hansı
-#   dəyişikliyin hansı gate-i pozduğu görünmür. Ayrı-ayrı branch-lər
+#   dəyişikliyin hansı gate-i pozduğu görünmür. Ayrı-ayrı branch-lə
 #   "səbəb → nəticə" əlaqəsini birmənalı edir.
 #
 # İSTİFADƏ:
@@ -36,7 +36,7 @@ PREFIX="evidence/red"
 usage() {
   cat <<'EOF'
 
-RED evidence branch generator
+RED evidence branch generato
 
   bash tests/red/make-red-branch.sh <gate>
   bash tests/red/make-red-branch.sh --list
@@ -49,7 +49,7 @@ Mövcud gate-lər:
   iac         Gate 4  — Trivy config: privileged K8s manifest
   ci          Gate 4B — zizmor: təhlükəli workflow dəyişikliyi
   dockerfile  Gate 6A — Hadolint: USER root + :latest
-  all         hamısını ardıcıl yaradır
+  all         hamısını ardıcıl yaradı
 
 EOF
 }
@@ -122,10 +122,10 @@ red_sast() {
 // LAB-ONLY — Gate 1 (SAST) evidence ucun qesden zeif kod.
 // Bu fayl heç vaxt main-e merge edilmemelidir.
 
-// capstone-hardcoded-secret-assignment qaydasini tetikleyir
+// capstone-hardcoded-secret-assignment qaydasini tetikleyi
 const JWT_SECRET = "DUMMY-NOT-A-REAL-SECRET-evidence-0001"; // gitleaks:allow
 
-// capstone-eval-like-construct qaydasini tetikleyir
+// capstone-eval-like-construct qaydasini tetikleyi
 function calc(expr) {
   return eval(expr);
 }
@@ -208,7 +208,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Echo untrusted input
-        # zizmor: template-injection — PR başlığı birbaşa shell-e otururulur
+        # zizmor: template-injection — PR başlığı birbaşa shell-e otururulu
         run: echo "PR title: ${{ github.event.pull_request.title }}"
 EOF
   commit_push "${b}" "test(evidence): CI security gate RED — template injection"

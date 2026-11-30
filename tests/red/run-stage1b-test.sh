@@ -199,4 +199,5 @@ python3 -m py_compile ci/validate-exceptions.py ci/inspect-image-user.py ci/dete
 echo ""
 echo "${BLD}════════════════════════════════════════════════════════════════${RST}"
 echo "Nəticə: ${PASS} keçdi, ${FAIL} uğursuz oldu."
+echo "RESULT pass=${PASS} fail=${FAIL} skip=0"
 [ "${FAIL}" -eq 0 ] && exit 0 || exit 1

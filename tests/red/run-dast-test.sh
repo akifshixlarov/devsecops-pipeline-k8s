@@ -13,7 +13,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "${REPO_ROOT}"
 
 GRN=$'\033[32m'; RED=$'\033[31m'; BLD=$'\033[1m'; RST=$'\033[0m'
-PASS=0; FAIL=0
+PASS=0; FAIL=0; SKIP=0
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP}"' EXIT
 
 record() {
@@ -137,9 +137,11 @@ if [ -n "${DD_API_KEY:-}" ] && [ -n "${DD_URL:-}" ] && [ -f "reports/zap-report.
                   || record FAIL "DefectDojo upload uğursuz oldu" "exit ${rc}"
 else
   echo "  (DefectDojo env dəyişənləri və ya reports/zap-report.xml təyin edilməyib — upload testi atlandı)"
+  SKIP=$((SKIP+1))
 fi
 
 echo ""
 echo "${BLD}════════════════════════════════════════════════════════════════${RST}"
-echo "Nəticə: ${PASS} keçdi, ${FAIL} uğursuz oldu."
+echo "Nəticə: ${PASS} keçdi, ${FAIL} uğursuz oldu, ${SKIP} atlandı."
+echo "RESULT pass=${PASS} fail=${FAIL} skip=${SKIP}"
 [ "${FAIL}" -eq 0 ] && exit 0 || exit 1

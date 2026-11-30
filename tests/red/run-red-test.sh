@@ -34,8 +34,10 @@ esac
 echo
 if [ "${rc}" -eq 1 ]; then
   echo "✅ RED TEST PASS — gate düzgün şəkildə FAIL etdi (exit ${rc})"
+  echo "RESULT pass=1 fail=0 skip=0"
   exit 0
 fi
 echo "❌ RED TEST FAIL — gate bloklamalı idi, lakin exit ${rc} verdi"
 echo "   Bu, security gate-in işləmədiyi deməkdir!"
+echo "RESULT pass=0 fail=1 skip=0"
 exit 1

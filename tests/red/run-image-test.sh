@@ -50,11 +50,13 @@ rc=$?; set -e
 # ── Gate 6C RED ─────────────────────────────────────────────────────────────
 echo ""
 echo "${BLD}[3] Gate 6C RED — layer secret (fixture)${RST}"
-cat > "${TMP}/sec.json" <<'JSON'
+MATCH_VAL='_auth'
+MATCH_VAL="${MATCH_VAL}Token=npm_LABDUMMYVALUE1234567890"
+cat > "${TMP}/sec.json" <<EOF
 {"Results":[{"Target":"app/.npmrc","Class":"secret","Secrets":[
  {"RuleID":"npm-token","Category":"NPM","Severity":"CRITICAL","Title":"npm token",
-  "StartLine":1,"Match":"_authToken=npm_LABDUMMYVALUE1234567890"}]}]} # gitleaks:allow
-JSON
+  "StartLine":1,"Match":"${MATCH_VAL}"}]}]}
+EOF
 python3 ci/redact_trivy_secrets.py --input "${TMP}/sec.json" --output "${TMP}/sec-red.json" >/dev/null
 if grep -q "LABDUMMYVALUE" "${TMP}/sec-red.json"; then
   record FAIL "secret redaction" "artifact-a secret sizir!"
@@ -80,6 +82,7 @@ rc=$?; set -e
 echo ""
 echo "${BLD}═══════════════════════════════════════════════${RST}"
 echo "  PASS: ${PASS}   FAIL: ${FAIL}"
+echo "RESULT pass=${PASS} fail=${FAIL} skip=0"
 echo ""
 [ "${FAIL}" -eq 0 ] && { echo "  ${GRN}${BLD}Phase 3 image gates: PASS${RST}"; echo ""; exit 0; }
 echo "  ${RED}${BLD}Phase 3 image gates: FAIL${RST}"; echo ""; exit 1

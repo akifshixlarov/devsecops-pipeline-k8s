@@ -8,7 +8,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "${REPO_ROOT}"
 
 GRN=$'\033[32m'; RED=$'\033[31m'; BLD=$'\033[1m'; RST=$'\033[0m'
-PASS=0; FAIL=0
+PASS=0; FAIL=0; SKIP=0
 record() {
   if [ "$1" = "PASS" ]; then echo "  ${GRN}${BLD}✓ $2${RST}"; PASS=$((PASS+1))
   else echo "  ${RED}${BLD}✗ $2${RST}  ${3:-}"; FAIL=$((FAIL+1)); fi
@@ -119,6 +119,7 @@ if command -v cosign >/dev/null 2>&1; then
   fi
 else
   echo "  (cosign yoxdur — atlanir: bash ci/install-scanners.sh cosign)"
+  SKIP=$((SKIP+1))
 fi
 
 # ── [6] Kilid siralamasi ────────────────────────────────────────────────────
@@ -137,7 +138,8 @@ fi
 
 echo ""
 echo "${BLD}═══════════════════════════════════════════════${RST}"
-echo "  PASS: ${PASS}   FAIL: ${FAIL}"
+echo "  PASS: ${PASS}   FAIL: ${FAIL}   SKIP: ${SKIP}"
+echo "RESULT pass=${PASS} fail=${FAIL} skip=${SKIP}"
 echo ""
 [ "${FAIL}" -eq 0 ] && { echo "  ${GRN}${BLD}Phase 4 supply chain: PASS${RST}"; echo ""; exit 0; }
 echo "  ${RED}${BLD}Phase 4 supply chain: FAIL${RST}"; echo ""; exit 1

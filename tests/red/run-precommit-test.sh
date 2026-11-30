@@ -133,7 +133,9 @@ echo ""
 if [ "${GREEN_RC}" -eq 0 ]; then
   record PASS "təmiz commit İCAZƏ VERİLDİ"
   # Test commit-ini geri al — repository tarixçəsi təmiz qalsın.
-  git reset -q --hard HEAD~1
+  git reset -q --soft HEAD~1
+  git reset -q HEAD -- "${TEST_FILE}"
+  rm -f "${TEST_FILE}"
   echo "  (test commit-i geri alındı)"
 else
   record FAIL "təmiz commit İCAZƏ VERİLDİ" "təmiz kod bloklandı — false positive!"
@@ -159,7 +161,9 @@ set -e
 echo ""
 if [ "${ALLOW_RC}" -eq 0 ]; then
   record PASS "allowlist-dəki dummy dəyər commit-ə icazə verdi"
-  git reset -q --hard HEAD~1
+  git reset -q --soft HEAD~1
+  git reset -q HEAD -- "${TEST_FILE}"
+  rm -f "${TEST_FILE}"
 else
   record FAIL "allowlist hörmət edilir" "allowlist işləmir — dummy dəyər bloklandı"
 fi
@@ -168,6 +172,7 @@ fi
 echo ""
 echo "${BLD}═══════════════════════════════════════════════════════════${RST}"
 echo "  PASS: ${PASS}   FAIL: ${FAIL}"
+echo "RESULT pass=${PASS} fail=${FAIL} skip=0"
 echo ""
 if [ "${FAIL}" -eq 0 ]; then
   echo "  ${GRN}${BLD}Secret Lifecycle Gate 1 — PRE-COMMIT: PASS${RST}"
