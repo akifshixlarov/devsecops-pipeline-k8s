@@ -109,3 +109,33 @@ scanners:
     low:      { action: warn }
     unknown:  { action: warn }
 
+# ─────────────────────────────────────────────────────────────────────────────
+# IMMUTABLE SECURITY POLICY FLOOR (Stage 1B)
+#
+# Bu minimum təhlükəsizlik tələbləri müzakirə mövzusu deyil (non-negotiable).
+# Şirkət/layihə konfiqurasiyaları bu qaydaları YALNIZ sərtləşdirə bilər,
+# etibarlı və müddətli exception olmadan zəiflədə bilməz.
+# ─────────────────────────────────────────────────────────────────────────────
+policy_floor:
+  fail_on_severities:
+    - critical
+    - high
+  require_signed_images: true
+  require_non_root_uid: true
+  require_read_only_root_fs: true
+  require_lockfile: true
+  max_exception_days: 90
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TIME-BOUNDED EXCEPTIONS
+#
+# Hər exception `ci/validate-exceptions.py` tərəfindən yoxlanılır:
+#   - id: unikal identifikator (məs. EXC-2026-001)
+#   - scanner: semgrep | trivy | gitleaks | hadolint | zap | kyverno | zizmor
+#   - rule_or_finding: dəqiq rule ID və ya CVE (wildcard `*` QADAĞANDIR)
+#   - justification: boş olmayan əsaslandırma
+#   - approver: təsdiqləyən məsul şəxs/reviewer
+#   - expires_at: ISO-8601 tarixi YYYY-MM-DD (maksimum 90 gün)
+# ─────────────────────────────────────────────────────────────────────────────
+exceptions: []
+

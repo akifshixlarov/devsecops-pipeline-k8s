@@ -91,7 +91,7 @@ jobs:
       - name: Stop test application
         if: always()
         run: |
-          bash ci/dast-app-manager.sh stop || true
+          bash ci/dast-app-manager.sh stop
 
       - name: Upload DAST reports as artifact
         if: always()

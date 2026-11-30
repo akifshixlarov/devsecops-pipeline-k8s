@@ -1,0 +1,25 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .github/CODEOWNERS — Security-Critical Path Protection (Anti-Bypass)
+#
+# Bu fayl təhlükəsizlik qapılarının, siyasət hədlərinin, pipeline skriptlərinin
+# və Kubernetes admission/hardening konfiqurasiyalarının icazəsiz dəyişdirilməsini
+# (bypass) əngəlləyir.
+#
+# Şirkət inteqrasiyası zamanı `@akifshixlarov` dəyərini öz GitHub Security/DevSecOps
+# komandanızla əvəz edin (məs. `@my-org/secops-reviewers`).
+# ─────────────────────────────────────────────────────────────────────────────
+
+# CI/CD workflows və GitHub konfiqurasiyası
+/.github/               @akifshixlarov
+
+# Security gate skriptləri, policy floor, exception validator və DAST/K8s icraçıları
+/ci/                    @akifshixlarov
+
+# Skaner qaydaları, Cosign trust policy, Gitleaks allowlist və branch protection sənədləri
+/security/              @akifshixlarov
+
+# Kubernetes hardening manifestləri, RBAC, NetworkPolicy və Kyverno admission qaydaları
+/k8s/                   @akifshixlarov
+
+# Mərkəzi məhsul konfiqurasiyası (Stage 2 hazırlığı)
+/pipeline.config.yaml   @akifshixlarov

@@ -96,9 +96,13 @@ jobs:
             --json --output=reports/semgrep.json \
             --sarif --sarif-output=reports/semgrep.sarif \
             app/
-          echo "semgrep raw exit: $?"
+          RC=$?
+          echo "semgrep raw exit: ${RC}"
           set -e
-          test -f reports/semgrep.json || echo '{"results":[]}' > reports/semgrep.json
+          if [ ! -s reports/semgrep.json ]; then
+            echo "::error::Semgrep hesabat faylı yaratmadı (exit ${RC})"
+            exit 1
+          fi
 
       - name: Upload SAST artifacts
         if: always()
@@ -194,14 +198,18 @@ jobs:
             --output reports/trivy-sca.json \
             --exit-code 0 \
             app/
-          echo "trivy raw exit: $?"
+          RC=$?
+          echo "trivy raw exit: ${RC}"
           set -e
-          test -f reports/trivy-sca.json || echo '{"Results":[]}' > reports/trivy-sca.json
+          if [ "${RC}" -ne 0 ] || [ ! -s reports/trivy-sca.json ]; then
+            echo "::error::Trivy SCA icrası uğursuz oldu (exit ${RC})"
+            exit 1
+          fi
 
       - name: Run Trivy SCA (SARIF for Code Scanning)
         run: |
           trivy fs --scanners vuln --ignore-unfixed \
-            --format sarif --output reports/trivy-sca.sarif --exit-code 0 app/ || true
+            --format sarif --output reports/trivy-sca.sarif --exit-code 0 app/
 
       - name: Generate SBOM (CycloneDX)
         # CycloneDX seçilib (SPDX deyil): Cosign attestation, Dependency-Track və
@@ -300,9 +308,13 @@ jobs:
             --exit-code 0 \
             --redact=0 \
             --verbose
-          echo "gitleaks raw exit: $?"
+          RC=$?
+          echo "gitleaks raw exit: ${RC}"
           set -e
-          test -f reports/gitleaks-raw.json || echo '[]' > reports/gitleaks-raw.json
+          if [ "${RC}" -ne 0 ] || [ ! -s reports/gitleaks-raw.json ]; then
+            echo "::error::Gitleaks icrası uğursuz oldu (exit ${RC})"
+            exit 1
+          fi
           echo "Finding sayı: $(python3 -c "import json;print(len(json.load(open('reports/gitleaks-raw.json'))))")"
 
       - name: Redact secrets before artifact upload
@@ -398,10 +410,14 @@ jobs:
             --output reports/trivy-config.json \
             --exit-code 0 \
             .
-          echo "trivy config raw exit: $?"
-          trivy config --format sarif --output reports/trivy-config.sarif --exit-code 0 . || true
+          RC=$?
+          echo "trivy config raw exit: ${RC}"
           set -e
-          test -f reports/trivy-config.json || echo '{"Results":[]}' > reports/trivy-config.json
+          if [ "${RC}" -ne 0 ] || [ ! -s reports/trivy-config.json ]; then
+            echo "::error::Trivy Config icrası uğursuz oldu (exit ${RC})"
+            exit 1
+          fi
+          trivy config --format sarif --output reports/trivy-config.sarif --exit-code 0 .
 
       - name: Upload IaC artifacts
         if: always()
@@ -489,9 +505,13 @@ jobs:
           mkdir -p reports
           set +e
           zizmor --format sarif .github/ > reports/zizmor.sarif
-          echo "zizmor raw exit: $?"
+          RC=$?
+          echo "zizmor raw exit: ${RC}"
           set -e
-          test -s reports/zizmor.sarif || echo '{"version":"2.1.0","runs":[]}' > reports/zizmor.sarif
+          if [ ! -s reports/zizmor.sarif ]; then
+            echo "::error::zizmor hesabat faylı yaratmadı (exit ${RC})"
+            exit 1
+          fi
 
       - name: Upload CI security artifacts
         if: always()
@@ -571,7 +591,7 @@ jobs:
       - name: Stop test application
         if: always()
         run: |
-          bash ci/dast-app-manager.sh stop || true
+          bash ci/dast-app-manager.sh stop
 
       - name: Upload DAST artifacts
         if: always()
