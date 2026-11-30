@@ -76,6 +76,7 @@ jobs:
       service_path: ${{ steps.resolve.outputs.service_path }}
       dockerfile: ${{ steps.resolve.outputs.dockerfile }}
       dast_mode: ${{ steps.resolve.outputs.dast_mode }}
+      has_azure: ${{ steps.preflight.outputs.has_azure }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,6 +92,7 @@ jobs:
         run: pip install --quiet -r ci/requirements.txt
 
       - name: Run Preflight Diagnostics (Stage 5)
+        id: preflight
         env:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -99,6 +101,11 @@ jobs:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_ENGAGEMENT_ID: ${{ secrets.DD_ENGAGEMENT_ID }}
         run: |
+          if [ -n "${AZURE_CLIENT_ID:-}" ] && [ -n "${AZURE_TENANT_ID:-}" ]; then
+            echo "has_azure=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_azure=false" >> "$GITHUB_OUTPUT"
+          fi
           # Fail-closed in CI when secrets are required; local-equivalent checks on fork/unconfigured PRs
           if [ -n "${AZURE_CLIENT_ID:-}" ] && [ -n "${DD_API_KEY:-}" ]; then
             bash ci/preflight.sh --mode ci --config "${CONFIG_FILE}"
@@ -309,7 +316,7 @@ jobs:
   cloud-supply-chain-and-deploy:
     name: 'Gate 7B/8 — Provider Supply Chain & Deploy'
     needs: [preflight-and-resolve, gate-build-hardening-dast]
-    if: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.deploy_enabled == true) && secrets.AZURE_CLIENT_ID != '' }}
+    if: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.deploy_enabled == true) && needs.preflight-and-resolve.outputs.has_azure == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
