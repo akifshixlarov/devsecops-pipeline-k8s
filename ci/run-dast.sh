@@ -16,6 +16,7 @@ set -Eeuo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPORTS_DIR="${REPO_ROOT}/reports"
 mkdir -p "${REPORTS_DIR}"
+chmod 777 "${REPORTS_DIR}" 2>/dev/null || true
 
 ZAP_IMAGE="${ZAP_IMAGE:-zaproxy/zap-stable:2.16.0}"
 SCAN_MODE="${1:-baseline}"

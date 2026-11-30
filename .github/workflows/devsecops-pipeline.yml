@@ -73,6 +73,7 @@ jobs:
       aks_rg: ${{ steps.resolve.outputs.aks_rg }}
       namespace: ${{ steps.resolve.outputs.namespace }}
       image_repo: ${{ steps.resolve.outputs.image_repo }}
+      service_path: ${{ steps.resolve.outputs.service_path }}
       dockerfile: ${{ steps.resolve.outputs.dockerfile }}
       dast_mode: ${{ steps.resolve.outputs.dast_mode }}
     steps:
@@ -122,6 +123,7 @@ jobs:
           print(f"aks_rg={d['cloud']['aks_resource_group']['value']}")
           print(f"namespace={d['cloud']['namespace']['value']}")
           print(f"image_repo={svc['image_repo']['value']}")
+          print(f"service_path={svc['path']['value']}")
           print(f"dockerfile={svc['dockerfile']['value']}")
           print(f"dast_mode={d['security']['dast_mode']['value']}")
           PY
@@ -282,7 +284,9 @@ jobs:
       - run: pip install --quiet -r ci/requirements.txt
       - name: Build Container & Validate Hardening Dry-Run
         run: |
-          docker build -t capstone-local:test -f "${{ needs.preflight-and-resolve.outputs.dockerfile }}" .
+          SERVICE_PATH="${{ needs.preflight-and-resolve.outputs.service_path || 'application' }}"
+          DOCKERFILE="${{ needs.preflight-and-resolve.outputs.dockerfile || 'application/Dockerfile' }}"
+          docker build -t capstone-local:test -f "${DOCKERFILE}" "${SERVICE_PATH}"
           python3 ci/validate-hardening.py --resolved-config resolved-config.json --image capstone-local:test
       - name: Run Isolated OWASP ZAP DAST
         run: |
@@ -305,7 +309,7 @@ jobs:
   cloud-supply-chain-and-deploy:
     name: 'Gate 7B/8 — Provider Supply Chain & Deploy'
     needs: [preflight-and-resolve, gate-build-hardening-dast]
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.deploy_enabled == true }}
+    if: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.deploy_enabled == true) && secrets.AZURE_CLIENT_ID != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -335,7 +339,9 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           PROV="ci/providers/${{ needs.preflight-and-resolve.outputs.provider }}"
-          docker build -t local-release:build -f "${{ needs.preflight-and-resolve.outputs.dockerfile }}" .
+          SERVICE_PATH="${{ needs.preflight-and-resolve.outputs.service_path || 'application' }}"
+          DOCKERFILE="${{ needs.preflight-and-resolve.outputs.dockerfile || 'application/Dockerfile' }}"
+          docker build -t local-release:build -f "${DOCKERFILE}" "${SERVICE_PATH}"
           Q_REF="$(LOCAL_IMAGE=local-release:build bash "${PROV}/registry-push-quarantine.sh" | tail -1)"
           QUARANTINE_DIGEST="${Q_REF##*@}"
           export QUARANTINE_DIGEST
