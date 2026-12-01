@@ -291,8 +291,13 @@ jobs:
       - run: pip install --quiet -r ci/requirements.txt
       - name: Build Container & Validate Hardening Dry-Run
         run: |
-          SERVICE_PATH="${{ needs.preflight-and-resolve.outputs.service_path || 'application' }}"
-          DOCKERFILE="${{ needs.preflight-and-resolve.outputs.dockerfile || 'application/Dockerfile' }}"
+          SERVICE_PATH="${{ needs.preflight-and-resolve.outputs.service_path }}"
+          SERVICE_PATH="${SERVICE_PATH:-application}"
+          DOCKERFILE="${{ needs.preflight-and-resolve.outputs.dockerfile }}"
+          DOCKERFILE="${DOCKERFILE:-application/Dockerfile}"
+          if [ ! -f resolved-config.json ]; then
+            python3 ci/resolve-config.py --config "${CONFIG_FILE}" --schema pipeline.config.schema.json --output resolved-config.json
+          fi
           docker build -t capstone-local:test -f "${DOCKERFILE}" "${SERVICE_PATH}"
           python3 ci/validate-hardening.py --resolved-config resolved-config.json --image capstone-local:test
       - name: Run Isolated OWASP ZAP DAST
@@ -346,8 +351,10 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           PROV="ci/providers/${{ needs.preflight-and-resolve.outputs.provider }}"
-          SERVICE_PATH="${{ needs.preflight-and-resolve.outputs.service_path || 'application' }}"
-          DOCKERFILE="${{ needs.preflight-and-resolve.outputs.dockerfile || 'application/Dockerfile' }}"
+          SERVICE_PATH="${{ needs.preflight-and-resolve.outputs.service_path }}"
+          SERVICE_PATH="${SERVICE_PATH:-application}"
+          DOCKERFILE="${{ needs.preflight-and-resolve.outputs.dockerfile }}"
+          DOCKERFILE="${DOCKERFILE:-application/Dockerfile}"
           docker build -t local-release:build -f "${DOCKERFILE}" "${SERVICE_PATH}"
           Q_REF="$(LOCAL_IMAGE=local-release:build bash "${PROV}/registry-push-quarantine.sh" | tail -1)"
           QUARANTINE_DIGEST="${Q_REF##*@}"
